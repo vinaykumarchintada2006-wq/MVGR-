@@ -89,9 +89,10 @@ import com.example.model.BlockState
 import com.example.model.BlockStatus
 import com.example.model.BlockType
 import com.example.model.CameraViewPreset
+import com.example.model.DeviceKind
 import com.example.model.SimulatorUiState
+import com.example.ui.theme.CampusPrimaryDark
 import com.example.ui.theme.GridAmber
-import com.example.ui.theme.GridCyanDark
 import com.example.ui.theme.GridGreen
 import com.example.ui.theme.GridOrange
 import com.example.ui.theme.GridRed
@@ -627,9 +628,9 @@ fun CampusStageCard(
                         // Plinth
                         drawBox3D(basis, b.config.x, 0f, b.config.z, 3.5f, 0.12f, 2.5f, Color(0xFF5D6369), dayFactor)
 
-                        // Interior appliances visible through translucent facade or open roofs
+                        // Interior appliances clearly visible through clean glass facade or open roofs
                         val facadeBase = Color(b.config.facadeHex)
-                        val wallAlpha = if (uiState.roofsOpen) 0.28f else 0.74f
+                        val wallAlpha = if (uiState.roofsOpen) 0.18f else 0.44f
 
                         // Draw floor slabs & appliances bottom-to-top
                         for (fl in 0 until b.config.floors) {
@@ -641,63 +642,85 @@ fun CampusStageCard(
                                     b.config.x + 1.62f, y0, b.config.z - 1.12f,
                                     b.config.x + 1.62f, y0, b.config.z + 1.12f,
                                     b.config.x - 1.62f, y0, b.config.z + 1.12f,
-                                    lerp(Color(0xFF475159), Color(0xFFCFC8BB), dayFactor).copy(alpha = if (uiState.roofsOpen) 0.65f else 0.35f),
+                                    lerp(Color(0xFF334155), Color(0xFFF1F5F9), dayFactor).copy(alpha = if (uiState.roofsOpen) 0.72f else 0.34f),
                                 )
                             }
-                            // Tube lights glow
+                            // Tube lights glow (large & crisp!)
                             val lSeeds = b.lightSeeds.getOrNull(fl).orEmpty()
-                            lSeeds.forEachIndexed { li, seed ->
+                            lSeeds.forEachIndexed { li, _ ->
                                 val lx = b.config.x - 1.1f + (li % 4) * 0.74f
                                 val lz = b.config.z - 0.45f + (li / 4) * 0.9f
                                 val lp = basis.project(lx, y0 + 0.68f, lz)
-                                val isOn = seed < b.effectiveFractions[0]
-                                if (lp != null && isOn) {
-                                    drawCircle(
-                                        Color(0xFFFFF0A0).copy(alpha = 0.88f),
-                                        (lp.scale * 0.12f).coerceIn(1.8f, 6.5f),
-                                        Offset(lp.x, lp.y),
-                                    )
-                                }
-                            }
-                            // Spinning ceiling fans
-                            val fSeeds = b.fanSeeds.getOrNull(fl).orEmpty()
-                            fSeeds.forEachIndexed { fi, seed ->
-                                val fx = b.config.x - 0.95f + (fi % 3) * 0.95f
-                                val fz = b.config.z - 0.42f + (fi / 3) * 0.84f
-                                val fp = basis.project(fx, y0 + 0.62f, fz)
-                                val isOn = seed < b.effectiveFractions[1]
-                                if (fp != null && (uiState.roofsOpen || isOn)) {
-                                    val r = (fp.scale * 0.22f).coerceIn(2.5f, 11f)
-                                    val angleBase = if (isOn) frameSec * 10f + fi else fi * 0.4f
-                                    for (blade in 0..2) {
-                                        val a = angleBase + blade * 2.094f
-                                        drawLine(
-                                            if (isOn) Color(0xFFEAF4F8) else Color(0xFF7D8C94),
-                                            Offset(fp.x, fp.y),
-                                            Offset(fp.x + cos(a) * r, fp.y + sin(a) * r * 0.62f),
-                                            strokeWidth = if (uiState.roofsOpen) 2.2f else 1.5f,
+                                val isOn = b.isDeviceOn(DeviceKind.LIGHT, fl, li)
+                                if (lp != null) {
+                                    if (isOn) {
+                                        drawCircle(
+                                            Color(0xFFFFD54F).copy(alpha = 0.42f),
+                                            (lp.scale * 0.24f).coerceIn(3.5f, 12f),
+                                            Offset(lp.x, lp.y),
+                                        )
+                                        drawCircle(
+                                            Color(0xFFFFFDE7),
+                                            (lp.scale * 0.11f).coerceIn(2f, 5.5f),
+                                            Offset(lp.x, lp.y),
+                                        )
+                                    } else if (uiState.roofsOpen) {
+                                        drawCircle(
+                                            Color(0xFF64748B).copy(alpha = 0.6f),
+                                            (lp.scale * 0.08f).coerceIn(1.5f, 4f),
+                                            Offset(lp.x, lp.y),
                                         )
                                     }
                                 }
                             }
+                            // Spinning ceiling fans (large & bold 3-blade silhouette!)
+                            val fSeeds = b.fanSeeds.getOrNull(fl).orEmpty()
+                            fSeeds.forEachIndexed { fi, _ ->
+                                val fx = b.config.x - 0.95f + (fi % 3) * 0.95f
+                                val fz = b.config.z - 0.42f + (fi / 3) * 0.84f
+                                val fp = basis.project(fx, y0 + 0.62f, fz)
+                                val isOn = b.isDeviceOn(DeviceKind.FAN, fl, fi)
+                                if (fp != null) {
+                                    val r = (fp.scale * 0.29f).coerceIn(3.5f, 15f)
+                                    val angleBase = if (isOn) frameSec * 11f + fi else fi * 0.4f
+                                    if (isOn) {
+                                        drawCircle(
+                                            Color(0xFF38BDF8).copy(alpha = 0.20f),
+                                            r * 0.95f,
+                                            Offset(fp.x, fp.y),
+                                        )
+                                    }
+                                    for (blade in 0..2) {
+                                        val a = angleBase + blade * 2.094f
+                                        drawLine(
+                                            if (isOn) Color(0xFF0F172A) else Color(0xFF64748B),
+                                            Offset(fp.x, fp.y),
+                                            Offset(fp.x + cos(a) * r, fp.y + sin(a) * r * 0.62f),
+                                            strokeWidth = if (uiState.roofsOpen) 2.8f else 2.0f,
+                                            cap = StrokeCap.Round,
+                                        )
+                                    }
+                                    drawCircle(if (isOn) GridGreen else Color(0xFF64748B), (r * 0.18f).coerceIn(1.5f, 3.2f), Offset(fp.x, fp.y))
+                                }
+                            }
                             // Lab PC monitors
                             val pSeeds = b.pcSeeds.getOrNull(fl).orEmpty()
-                            pSeeds.forEachIndexed { pi, seed ->
+                            pSeeds.forEachIndexed { pi, _ ->
                                 val px = b.config.x - 0.95f + (pi % 3) * 0.95f
                                 val pz = b.config.z + if (pi < 3) 0.78f else -0.78f
                                 val pp = basis.project(px, y0 + 0.28f, pz)
-                                val isOn = seed < b.effectiveFractions[3]
+                                val isOn = b.isDeviceOn(DeviceKind.PC, fl, pi)
                                 if (pp != null && isOn) {
                                     drawCircle(
-                                        Color(0xFF6FC3FF).copy(alpha = 0.85f),
-                                        (pp.scale * 0.08f).coerceIn(1.5f, 4.5f),
+                                        Color(0xFF38BDF8).copy(alpha = 0.92f),
+                                        (pp.scale * 0.10f).coerceIn(2f, 5.5f),
                                         Offset(pp.x, pp.y),
                                     )
                                 }
                             }
                         }
 
-                        // Building outer shell with translucent window effect
+                        // Building outer shell with crisp translucent window effect
                         drawBox3D(
                             basis,
                             b.config.x, 0.12f, b.config.z,
@@ -705,9 +728,9 @@ fun CampusStageCard(
                             facadeBase.copy(alpha = wallAlpha),
                             dayFactor,
                             drawTop = !uiState.roofsOpen,
-                            topOverrideColor = lerp(stCol, Color(0xFF777F86), if (b.status == BlockStatus.ALERT) 0.18f else 0.52f),
-                            outlineColor = if (isSel) GridCyanDark else stCol.copy(alpha = 0.7f),
-                            outlineWidth = if (isSel) 2.4f else 1.1f,
+                            topOverrideColor = lerp(stCol, Color(0xFF94A3B8), if (b.status == BlockStatus.ALERT) 0.18f else 0.52f).copy(alpha = 0.85f),
+                            outlineColor = if (isSel) CampusPrimaryDark else stCol.copy(alpha = 0.72f),
+                            outlineWidth = if (isSel) 2.6f else 1.2f,
                         )
 
                         // Window grid bands on front face
@@ -811,7 +834,7 @@ fun CampusStageCard(
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             width = if (isSel) 2.dp else 1.5.dp,
-                            color = if (isSel) GridCyanDark else stCol,
+                            color = if (isSel) CampusPrimaryDark else stCol,
                         ),
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -877,8 +900,20 @@ fun CampusStageCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                OverlayChip("Walk Inside", Icons.AutoMirrored.Rounded.DirectionsWalk, true, "toggle_walk") {
+                    onToggleWalk()
+                }
+                OverlayChip("Open roofs", Icons.Rounded.LayersClear, uiState.roofsOpen, "toggle_roofs") {
+                    onToggleRoofs()
+                }
                 OverlayChip("Overview", Icons.Rounded.Public, uiState.cameraPreset == CameraViewPreset.OVERVIEW && !uiState.walkMode, "cam_overview") {
                     onSelectPreset(CameraViewPreset.OVERVIEW)
+                }
+                OverlayChip("Block ${selected.config.id}", Icons.Rounded.Apartment, uiState.cameraPreset == CameraViewPreset.BLOCK && !uiState.walkMode, "cam_block") {
+                    onSelectPreset(CameraViewPreset.BLOCK)
+                }
+                OverlayChip("Inside", Icons.Rounded.CenterFocusStrong, uiState.cameraPreset == CameraViewPreset.INSIDE && !uiState.walkMode, "cam_inside") {
+                    onSelectPreset(CameraViewPreset.INSIDE)
                 }
                 OverlayChip("Ground", Icons.Rounded.Visibility, uiState.cameraPreset == CameraViewPreset.GROUND && !uiState.walkMode, "cam_ground") {
                     onSelectPreset(CameraViewPreset.GROUND)
@@ -889,20 +924,8 @@ fun CampusStageCard(
                 OverlayChip("Transformer", Icons.Rounded.ElectricBolt, uiState.cameraPreset == CameraViewPreset.TRANSFORMER && !uiState.walkMode, "cam_transformer") {
                     onSelectPreset(CameraViewPreset.TRANSFORMER)
                 }
-                OverlayChip("Block ${selected.config.id}", Icons.Rounded.Apartment, uiState.cameraPreset == CameraViewPreset.BLOCK && !uiState.walkMode, "cam_block") {
-                    onSelectPreset(CameraViewPreset.BLOCK)
-                }
-                OverlayChip("Inside", Icons.Rounded.CenterFocusStrong, uiState.cameraPreset == CameraViewPreset.INSIDE && !uiState.walkMode, "cam_inside") {
-                    onSelectPreset(CameraViewPreset.INSIDE)
-                }
-                OverlayChip("Open roofs", Icons.Rounded.LayersClear, uiState.roofsOpen, "toggle_roofs") {
-                    onToggleRoofs()
-                }
                 OverlayChip("360° tour", Icons.Rounded.Loop, uiState.tourActive, "toggle_tour") {
                     onToggleTour()
-                }
-                OverlayChip("Walk", Icons.AutoMirrored.Rounded.DirectionsWalk, uiState.walkMode, "toggle_walk") {
-                    onToggleWalk()
                 }
             }
 
@@ -1043,7 +1066,7 @@ private fun OverlayChip(
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(
-        if (selected) GridCyanDark else Color(0xCC0A141C),
+        if (selected) CampusPrimaryDark else Color(0xCC0F172A),
         label = "chipBg",
     )
     val fg by animateColorAsState(
@@ -1056,7 +1079,7 @@ private fun OverlayChip(
         shape = RoundedCornerShape(10.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) GridCyanDark else Color.White.copy(alpha = 0.25f),
+            if (selected) CampusPrimaryDark else Color.White.copy(alpha = 0.25f),
         ),
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -1113,8 +1136,8 @@ fun CctvPreviewCard(
     val r = block.activeRoomIndex
     val lSeeds = block.lightSeeds.getOrNull(r).orEmpty()
     val fSeeds = block.fanSeeds.getOrNull(r).orEmpty()
-    val lightsOn = lSeeds.count { it < block.effectiveFractions[0] }
-    val fansOn = fSeeds.count { it < block.effectiveFractions[1] }
+    val (lightsOn, _) = block.roomOnCount(DeviceKind.LIGHT, r)
+    val (fansOn, _) = block.roomOnCount(DeviceKind.FAN, r)
     val anyOn = lightsOn + fansOn > 0
     val occ = block.occupancyCount > 0
     val borderColor by animateColorAsState(
@@ -1133,8 +1156,8 @@ fun CctvPreviewCard(
         border = androidx.compose.foundation.BorderStroke(2.5.dp, borderColor),
         shadowElevation = 8.dp,
         modifier = modifier
-            .width(166.dp)
-            .height(112.dp)
+            .width(158.dp)
+            .height(104.dp)
             .semantics { contentDescription = cctvCd }
             .testTag("cctv_preview"),
     ) {
@@ -1150,9 +1173,9 @@ fun CctvPreviewCard(
             drawRect(Color(0xFF16291F), Offset(rx, ry), Size(rw, rh))
             drawRect(Color(0xFF3D6A55), Offset(rx, ry), Size(rw, rh), style = Stroke(1.5f))
 
-            // Ceiling tube lights
-            lSeeds.forEachIndexed { k, seed ->
-                val on = seed < block.effectiveFractions[0]
+            // Ceiling tube lights (exact per-device state!)
+            lSeeds.forEachIndexed { k, _ ->
+                val on = block.isDeviceOn(DeviceKind.LIGHT, r, k)
                 val lx = rx + (k % 4) * (rw / 4f) + 6f
                 val ly = ry + (k / 4) * (rh * 0.72f) + 6f
                 drawRect(
@@ -1162,9 +1185,9 @@ fun CctvPreviewCard(
                 )
             }
 
-            // Spinning ceiling fans
-            fSeeds.forEachIndexed { k, seed ->
-                val on = seed < block.effectiveFractions[1]
+            // Spinning ceiling fans (exact per-device state!)
+            fSeeds.forEachIndexed { k, _ ->
+                val on = block.isDeviceOn(DeviceKind.FAN, r, k)
                 val fx = rx + (k % 3) * (rw / 3f) + rw * 0.17f
                 val fy = ry + (k / 3) * (rh * 0.42f) + rh * 0.31f
                 val col = if (on) Color(0xFF8FE3B0) else Color(0xFF3A4B43)

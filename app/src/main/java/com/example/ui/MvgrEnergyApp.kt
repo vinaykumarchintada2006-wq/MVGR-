@@ -4,13 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Public
@@ -52,6 +53,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +82,7 @@ import com.example.ui.components.ScenariosCard
 import com.example.ui.components.SimulationControlCard
 import com.example.ui.components.TransformerCard
 import com.example.ui.components.VerificationModalDialog
+import com.example.ui.components.WalkInsideRoomView
 import com.example.ui.components.WasteDetectiveCard
 import com.example.ui.theme.GridTheme
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -91,9 +94,13 @@ fun MvgrEnergyApp(
     viewModel: SimulatorViewModel,
     onRequestNotificationPermission: () -> Unit,
 ) {
-    // Allow hardware back press to return from secondary tabs to Campus
-    BackHandler(enabled = uiState.activeDestination != AppDestination.CAMPUS) {
-        viewModel.setDestination(AppDestination.CAMPUS)
+    // Back button exits Walk Mode first, or returns from secondary tab to Campus
+    BackHandler(enabled = uiState.walkMode || uiState.activeDestination != AppDestination.CAMPUS) {
+        if (uiState.walkMode) {
+            viewModel.toggleWalkMode()
+        } else {
+            viewModel.setDestination(AppDestination.CAMPUS)
+        }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -107,16 +114,14 @@ fun MvgrEnergyApp(
                 if (!useRail) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
+                        tonalElevation = 2.dp,
                     ) {
                         AppDestination.entries.forEach { dest ->
                             val selected = uiState.activeDestination == dest
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { viewModel.setDestination(dest) },
-                                icon = {
-                                    DestinationIcon(dest, selected, uiState.unreadAlerts)
-                                },
+                                icon = { DestinationIcon(dest, selected, uiState.unreadAlerts) },
                                 label = { Text(dest.label, maxLines = 1) },
                                 modifier = Modifier.testTag("nav_${dest.name.lowercase()}"),
                             )
@@ -154,10 +159,13 @@ fun MvgrEnergyApp(
                         .weight(1f)
                         .fillMaxHeight(),
                 ) {
-                    // Unified adaptive top header
                     TopSupervisorHeader(
                         uiState = uiState,
                         onToggleDark = viewModel::toggleDarkMode,
+                        onWalkClick = {
+                            if (uiState.walkMode) viewModel.toggleWalkMode()
+                            else viewModel.enterWalkInside(uiState.selectedBlockIndex)
+                        },
                         onBellClick = {
                             if (uiState.activeDestination == AppDestination.ALERTS) {
                                 viewModel.triggerTestPopup()
@@ -168,34 +176,22 @@ fun MvgrEnergyApp(
                     )
 
                     if (isExpanded) {
-                        // Canonical Two-Pane Tablet / Wide Landscape Layout
+                        // Clean Two-Pane Tablet / Wide Layout
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Column(
                                 modifier = Modifier
-                                    .weight(1.38f)
+                                    .weight(1.42f)
                                     .fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                PrototypeNoticeBanner(
-                                    expanded = uiState.bannerExpanded,
-                                    onToggle = viewModel::toggleBanner,
-                                )
-                                CampusStageCard(
+                                StageSwitcher(
                                     uiState = uiState,
-                                    onSelectPreset = viewModel::setCameraPreset,
-                                    onToggleRoofs = viewModel::toggleRoofs,
-                                    onToggleTour = viewModel::toggleTour,
-                                    onToggleWalk = viewModel::toggleWalkMode,
-                                    onStepWalkFloor = viewModel::stepWalkFloor,
-                                    onStudentIn = { viewModel.studentIn(uiState.selectedBlockIndex) },
-                                    onStudentOut = { viewModel.studentOut(uiState.selectedBlockIndex) },
-                                    onSelectBlock = viewModel::selectBlock,
-                                    onStepVisuals = viewModel::stepVisuals,
+                                    viewModel = viewModel,
                                     modifier = Modifier.weight(1f),
                                 )
                                 KpiMetricsStrip(uiState = uiState, compactColumns = false)
@@ -207,7 +203,7 @@ fun MvgrEnergyApp(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 LiveStatusStrip(uiState = uiState)
                                 AnimatedDestinationContent(
@@ -217,16 +213,20 @@ fun MvgrEnergyApp(
                                     onRequestNotificationPermission = onRequestNotificationPermission,
                                     widePane = true,
                                 )
+                                PrototypeNoticeBanner(
+                                    expanded = uiState.bannerExpanded,
+                                    onToggle = viewModel::toggleBanner,
+                                )
                                 Spacer(Modifier.height(16.dp))
                             }
                         }
                     } else {
-                        // Compact / Medium Single-Column Fluid Layout with Smooth Transitions
+                        // Clean Mobile / Foldable Layout with Smooth Transitions
                         AnimatedContent(
                             targetState = uiState.activeDestination,
                             transitionSpec = {
-                                (fadeIn() + slideInHorizontally { it / 14 }) togetherWith
-                                    (fadeOut() + slideOutHorizontally { -it / 14 })
+                                (fadeIn() + slideInHorizontally { it / 16 }) togetherWith
+                                    (fadeOut() + slideOutHorizontally { -it / 16 })
                             },
                             label = "mainTabTransition",
                             modifier = Modifier.fillMaxSize(),
@@ -235,27 +235,15 @@ fun MvgrEnergyApp(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (dest == AppDestination.CAMPUS) {
-                                    PrototypeNoticeBanner(
-                                        expanded = uiState.bannerExpanded,
-                                        onToggle = viewModel::toggleBanner,
-                                    )
                                     LiveStatusStrip(uiState = uiState)
-                                    CampusStageCard(
+                                    StageSwitcher(
                                         uiState = uiState,
-                                        onSelectPreset = viewModel::setCameraPreset,
-                                        onToggleRoofs = viewModel::toggleRoofs,
-                                        onToggleTour = viewModel::toggleTour,
-                                        onToggleWalk = viewModel::toggleWalkMode,
-                                        onStepWalkFloor = viewModel::stepWalkFloor,
-                                        onStudentIn = { viewModel.studentIn(uiState.selectedBlockIndex) },
-                                        onStudentOut = { viewModel.studentOut(uiState.selectedBlockIndex) },
-                                        onSelectBlock = viewModel::selectBlock,
-                                        onStepVisuals = viewModel::stepVisuals,
-                                        modifier = Modifier.height(390.dp),
+                                        viewModel = viewModel,
+                                        modifier = Modifier.height(if (uiState.walkMode) 480.dp else 400.dp),
                                     )
                                     KpiMetricsStrip(uiState = uiState, compactColumns = !isMedium)
                                     LoadHistoryChartCard(history = uiState.history)
@@ -263,6 +251,10 @@ fun MvgrEnergyApp(
                                         uiState = uiState,
                                         onRunNext = viewModel::runNextDemoStep,
                                         onRestart = viewModel::restartDemo,
+                                    )
+                                    PrototypeNoticeBanner(
+                                        expanded = uiState.bannerExpanded,
+                                        onToggle = viewModel::toggleBanner,
                                     )
                                 } else {
                                     AnimatedDestinationContent(
@@ -273,7 +265,7 @@ fun MvgrEnergyApp(
                                         widePane = false,
                                     )
                                 }
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(16.dp))
                             }
                         }
                     }
@@ -281,14 +273,16 @@ fun MvgrEnergyApp(
             }
         }
 
-        // Animated Mobile Screen Pop-Up Notifications (overlays top edge smoothly)
+        // Animated Mobile Screen Pop-Up Notifications
         MobilePopupNotificationHost(
             popups = uiState.popups,
             onInspect = { popup ->
                 viewModel.dismissPopup(popup.id)
                 if (popup.blockIndex != null) {
                     viewModel.selectBlock(popup.blockIndex, focusCamera = true)
-                    viewModel.setDestination(AppDestination.DASHBOARD)
+                    if (!uiState.walkMode) {
+                        viewModel.setDestination(AppDestination.DASHBOARD)
+                    }
                 } else {
                     viewModel.setDestination(AppDestination.ALERTS)
                 }
@@ -302,6 +296,51 @@ fun MvgrEnergyApp(
                 uiState = uiState,
                 onVerdict = viewModel::submitVerification,
                 onCancel = viewModel::cancelVerification,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StageSwitcher(
+    uiState: SimulatorUiState,
+    viewModel: SimulatorViewModel,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedContent(
+        targetState = uiState.walkMode,
+        transitionSpec = {
+            (fadeIn() + scaleIn(initialScale = 0.94f)) togetherWith
+                (fadeOut() + scaleOut(targetScale = 0.96f))
+        },
+        label = "campusWalkTransition",
+        modifier = modifier.fillMaxWidth(),
+    ) { inWalkMode ->
+        if (inWalkMode) {
+            WalkInsideRoomView(
+                uiState = uiState,
+                onToggleDevice = viewModel::toggleSingleDevice,
+                onSetRoomDevices = viewModel::setRoomDevices,
+                onSelectBlock = { viewModel.selectBlock(it) },
+                onSelectRoom = viewModel::selectRoom,
+                onStudentIn = { viewModel.studentIn(uiState.selectedBlockIndex, uiState.walkFloor) },
+                onStudentOut = { viewModel.studentOut(uiState.selectedBlockIndex) },
+                onExitWalk = viewModel::toggleWalkMode,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            CampusStageCard(
+                uiState = uiState,
+                onSelectPreset = viewModel::setCameraPreset,
+                onToggleRoofs = viewModel::toggleRoofs,
+                onToggleTour = viewModel::toggleTour,
+                onToggleWalk = { viewModel.enterWalkInside(uiState.selectedBlockIndex) },
+                onStepWalkFloor = viewModel::stepWalkFloor,
+                onStudentIn = { viewModel.studentIn(uiState.selectedBlockIndex) },
+                onStudentOut = { viewModel.studentOut(uiState.selectedBlockIndex) },
+                onSelectBlock = viewModel::selectBlock,
+                onStepVisuals = viewModel::stepVisuals,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -328,11 +367,12 @@ private fun AnimatedDestinationContent(
                     onSelectBlock = { viewModel.selectBlock(it, focusCamera = false) },
                     onRoomStudentIn = { bIdx, rIdx -> viewModel.studentIn(bIdx, rIdx) },
                     onRoomStudentOut = viewModel::studentOut,
+                    onWalkRoom = { bIdx, rIdx -> viewModel.enterWalkInside(bIdx, rIdx) },
                 )
                 WasteDetectiveCard(
                     flaggedBlocks = uiState.blocks.filter { it.alertActive || it.graceRemainingSec != null },
                     explain = viewModel::wasteExplanationFor,
-                    onInspectBlock = { viewModel.selectBlock(it, focusCamera = true) },
+                    onInspectBlock = { viewModel.enterWalkInside(it) },
                 )
                 TransformerCard(uiState = uiState)
             }
@@ -343,14 +383,12 @@ private fun AnimatedDestinationContent(
                 onSelectBlock = { viewModel.selectBlock(it, focusCamera = widePane) },
                 onRoomStudentIn = { bIdx, rIdx -> viewModel.studentIn(bIdx, rIdx) },
                 onRoomStudentOut = viewModel::studentOut,
+                onWalkRoom = { bIdx, rIdx -> viewModel.enterWalkInside(bIdx, rIdx) },
             )
             WasteDetectiveCard(
                 flaggedBlocks = uiState.blocks.filter { it.alertActive || it.graceRemainingSec != null },
                 explain = viewModel::wasteExplanationFor,
-                onInspectBlock = {
-                    viewModel.selectBlock(it, focusCamera = true)
-                    if (!widePane) viewModel.setDestination(AppDestination.CAMPUS)
-                },
+                onInspectBlock = { viewModel.enterWalkInside(it) },
             )
             TransformerCard(uiState = uiState)
         }
@@ -413,11 +451,10 @@ private fun AnimatedDestinationContent(
 private fun TopSupervisorHeader(
     uiState: SimulatorUiState,
     onToggleDark: () -> Unit,
+    onWalkClick: () -> Unit,
     onBellClick: () -> Unit,
 ) {
     val colors = GridTheme.colors
-    val (d, hr) = SimulatorViewModel.dayAndHour(uiState.simTimeMin)
-    val working = SimulatorViewModel.isWorking(d, hr)
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -429,60 +466,70 @@ private fun TopSupervisorHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "MVGR Campus Energy",
+                    "MVGR Energy",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "SANKALP 2.0 · SK-EEE-01 · Electrical Supervisor",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.muted,
+                    SimulatorViewModel.formatTime(uiState.simTimeMin) + " · Supervisor",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 10.5.sp,
+                    color = colors.accent,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(6.dp))
+
+            // Prominent 1-tap Walk Mode pill directly in the top header!
             Surface(
-                color = colors.accent.copy(alpha = 0.14f),
+                onClick = onWalkClick,
+                color = if (uiState.walkMode) colors.accent else colors.accent.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, colors.accent),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("header_walk_button"),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.End,
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        SimulatorViewModel.formatTime(uiState.simTimeMin),
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = colors.accent,
+                    Icon(
+                        Icons.AutoMirrored.Rounded.DirectionsWalk,
+                        contentDescription = null,
+                        tint = if (uiState.walkMode) colors.onAccent else colors.accent,
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        if (working) "classes" else "after hours",
-                        fontSize = 9.sp,
-                        color = colors.muted,
+                        if (uiState.walkMode) "Exit" else "Walk",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (uiState.walkMode) colors.onAccent else colors.accent,
                     )
                 }
             }
+
             IconButton(
                 onClick = onToggleDark,
                 modifier = Modifier.testTag("theme_toggle_button"),
             ) {
                 Icon(
                     if (colors.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription = "Toggle light or dark theme",
+                    contentDescription = "Toggle theme",
                     tint = colors.muted,
                     modifier = Modifier.size(20.dp),
                 )
             }
+
             IconButton(
                 onClick = onBellClick,
                 modifier = Modifier.testTag("header_notifications_button"),
@@ -500,7 +547,7 @@ private fun TopSupervisorHeader(
                         if (uiState.unreadAlerts > 0) Icons.Rounded.NotificationsActive else Icons.Rounded.Notifications,
                         contentDescription = stringResource(R.string.cd_notifications),
                         tint = if (uiState.unreadAlerts > 0) colors.alert else colors.accent,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }

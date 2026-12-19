@@ -16,6 +16,13 @@ enum class CameraViewPreset { OVERVIEW, GROUND, TOP, TRANSFORMER, BLOCK, INSIDE 
 
 enum class PopupKind { WASTE_ALERT, GRACE_STARTED, LOW_PF, OVERLOAD, VERIFIED, INFO }
 
+enum class DeviceKind(val prefix: String, val label: String, val categoryIndex: Int) {
+    LIGHT("L", "Light", 0),
+    FAN("F", "Fan", 1),
+    AC("A", "AC", 2),
+    PC("P", "PC", 3),
+}
+
 enum class AppDestination(val label: String) {
     CAMPUS("Campus"),
     DASHBOARD("Blocks"),
@@ -75,11 +82,52 @@ data class BlockState(
     val fanSeeds: List<List<Float>> = emptyList(),
     val acSeeds: List<List<Float>> = emptyList(),
     val pcSeeds: List<List<Float>> = emptyList(),
+    // Individual fixture manual overrides (key = "L_0_2" etc.) for direct tap-to-toggle
+    val deviceOverrides: Map<String, Boolean> = emptyMap(),
 ) {
     val activeRoomIndex: Int get() = selectedRoom.coerceIn(0, config.floors - 1)
     val activeRoomLabel: String
         get() = "Room ${config.roomNumbers[activeRoomIndex]} (${config.rooms[activeRoomIndex]})"
     val excessKw: Double get() = (actualKw - expectedKw).coerceAtLeast(0.0)
+
+    fun seedsFor(kind: DeviceKind, floor: Int): List<Float> = when (kind) {
+        DeviceKind.LIGHT -> lightSeeds.getOrNull(floor).orEmpty()
+        DeviceKind.FAN -> fanSeeds.getOrNull(floor).orEmpty()
+        DeviceKind.AC -> acSeeds.getOrNull(floor).orEmpty()
+        DeviceKind.PC -> pcSeeds.getOrNull(floor).orEmpty()
+    }
+
+    fun isDeviceOn(kind: DeviceKind, floor: Int, deviceIndex: Int): Boolean {
+        val key = "${kind.prefix}_${floor}_$deviceIndex"
+        deviceOverrides[key]?.let { return it }
+        val seed = seedsFor(kind, floor).getOrNull(deviceIndex) ?: return false
+        return seed < effectiveFractions[kind.categoryIndex]
+    }
+
+    fun roomOnCount(kind: DeviceKind, floor: Int): Pair<Int, Int> {
+        val total = seedsFor(kind, floor).size
+        val on = (0 until total).count { isDeviceOn(kind, floor, it) }
+        return on to total
+    }
+
+    fun effectiveFixtureFraction(kind: DeviceKind): Double {
+        var on = 0
+        var total = 0
+        for (fl in 0 until config.floors) {
+            val (o, t) = roomOnCount(kind, fl)
+            on += o
+            total += t
+        }
+        return if (total > 0) on.toDouble() / total else effectiveFractions[kind.categoryIndex]
+    }
+
+    fun hasAnyDeviceOnInRoom(floor: Int): Boolean =
+        DeviceKind.entries.any { roomOnCount(it, floor).first > 0 }
+
+    companion object {
+        fun deviceKey(kind: DeviceKind, floor: Int, deviceIndex: Int): String =
+            "${kind.prefix}_${floor}_$deviceIndex"
+    }
 }
 
 @Immutable
@@ -153,7 +201,7 @@ data class SimulatorUiState(
     val blocks: List<BlockState> = emptyList(),
     val selectedBlockIndex: Int = 2,
     val transformer: TransformerState = TransformerState(),
-    val simTimeMin: Double = 1260.0, // Mon 21:00
+    val simTimeMin: Double = 660.0, // Mon 11:00 — bright daylight with spinning fans & lights ON!
     val speed: Int = 1,
     val paused: Boolean = false,
     val fastGrace: Boolean = false,
@@ -173,7 +221,7 @@ data class SimulatorUiState(
     val demoStep: Int = 0,
     val demoBlockIndex: Int = 1,
     val hasNotificationPermission: Boolean = true,
-    val darkModeOverride: Boolean? = null,
+    val darkModeOverride: Boolean = false, // Crisp daylight light template by default!
     val activeDestination: AppDestination = AppDestination.CAMPUS,
     val bannerExpanded: Boolean = false,
     val unreadAlerts: Int = 0,
@@ -201,7 +249,7 @@ object SimulatorConstants {
             floors = 3,
             x = -4.8f,
             z = -2.8f,
-            facadeHex = 0xFFD8C7A6L,
+            facadeHex = 0xFFEDE2CEL,
         ),
         BlockConfig(
             id = "B",
@@ -214,7 +262,7 @@ object SimulatorConstants {
             floors = 3,
             x = 0.0f,
             z = -2.8f,
-            facadeHex = 0xFFC3CED8L,
+            facadeHex = 0xFFDCE6F0L,
         ),
         BlockConfig(
             id = "C",
@@ -227,7 +275,7 @@ object SimulatorConstants {
             floors = 4,
             x = 4.8f,
             z = -2.8f,
-            facadeHex = 0xFFE0B9A0L,
+            facadeHex = 0xFFF2D6C4L,
         ),
         BlockConfig(
             id = "D",
@@ -240,7 +288,7 @@ object SimulatorConstants {
             floors = 2,
             x = -4.8f,
             z = 2.8f,
-            facadeHex = 0xFFBCD3C4L,
+            facadeHex = 0xFFD4E8DCL,
         ),
         BlockConfig(
             id = "E",
@@ -253,7 +301,7 @@ object SimulatorConstants {
             floors = 2,
             x = 0.0f,
             z = 2.8f,
-            facadeHex = 0xFFD3C4DCL,
+            facadeHex = 0xFFE5DAF0L,
         ),
         BlockConfig(
             id = "F",
@@ -272,7 +320,7 @@ object SimulatorConstants {
             floors = 5,
             x = 4.8f,
             z = 2.8f,
-            facadeHex = 0xFFDCD2B0L,
+            facadeHex = 0xFFEFE6C8L,
         ),
     )
 

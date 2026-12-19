@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.BlockState
 import com.example.model.BlockStatus
+import com.example.model.DeviceKind
 import com.example.model.SimulatorUiState
 import com.example.ui.theme.GridTheme
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -288,6 +289,7 @@ fun BlockDashboardCard(
     onSelectBlock: (Int) -> Unit,
     onRoomStudentIn: (Int, Int) -> Unit,
     onRoomStudentOut: (Int) -> Unit,
+    onWalkRoom: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val colors = GridTheme.colors
@@ -367,19 +369,15 @@ fun BlockDashboardCard(
 
                     b.config.rooms.forEachIndexed { rIdx, rName ->
                         val ppl = if (b.occupancyCount > 0 && (isScheduleOcc || rIdx == activeRoom)) 1 else 0
-                        val lOn = b.lightSeeds.getOrNull(rIdx).orEmpty().count { it < b.effectiveFractions[0] }
-                        val lTot = b.lightSeeds.getOrNull(rIdx)?.size ?: 0
-                        val fOn = b.fanSeeds.getOrNull(rIdx).orEmpty().count { it < b.effectiveFractions[1] }
-                        val fTot = b.fanSeeds.getOrNull(rIdx)?.size ?: 0
-                        val aOn = b.acSeeds.getOrNull(rIdx).orEmpty().count { it < b.effectiveFractions[2] }
-                        val aTot = b.acSeeds.getOrNull(rIdx)?.size ?: 0
-                        val pOn = b.pcSeeds.getOrNull(rIdx).orEmpty().count { it < b.effectiveFractions[3] }
-                        val pTot = b.pcSeeds.getOrNull(rIdx)?.size ?: 0
+                        val (lOn, lTot) = b.roomOnCount(DeviceKind.LIGHT, rIdx)
+                        val (fOn, fTot) = b.roomOnCount(DeviceKind.FAN, rIdx)
+                        val (aOn, aTot) = b.roomOnCount(DeviceKind.AC, rIdx)
+                        val (pOn, pTot) = b.roomOnCount(DeviceKind.PC, rIdx)
                         val anyOn = lOn + fOn + aOn + pOn > 0
 
                         val rowBg = when {
-                            ppl > 0 -> colors.ok.copy(alpha = 0.14f)
-                            anyOn -> colors.alert.copy(alpha = 0.11f)
+                            ppl > 0 -> colors.ok.copy(alpha = 0.12f)
+                            anyOn -> colors.alert.copy(alpha = 0.09f)
                             else -> colors.panelElevated
                         }
                         val rowBorder = when {
@@ -390,7 +388,7 @@ fun BlockDashboardCard(
 
                         Surface(
                             color = rowBg,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, rowBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -416,7 +414,10 @@ fun BlockDashboardCard(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        RoomActionChip("Walk", colors.accent, "room_walk_${b.config.id}_$rIdx") {
+                                            onWalkRoom(b.index, rIdx)
+                                        }
                                         RoomActionChip("In", colors.ok, "room_in_${b.config.id}_$rIdx") {
                                             onRoomStudentIn(b.index, rIdx)
                                         }

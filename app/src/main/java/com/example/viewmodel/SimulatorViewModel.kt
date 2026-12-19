@@ -10,6 +10,7 @@ import com.example.model.BlockState
 import com.example.model.BlockStatus
 import com.example.model.BlockType
 import com.example.model.CameraViewPreset
+import com.example.model.DeviceKind
 import com.example.model.LoadPoint
 import com.example.model.LogSeverity
 import com.example.model.PopupKind
@@ -34,7 +35,6 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -55,7 +55,6 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         GridNotificationManager.createChannels(application)
         updateNotificationPermission(GridNotificationManager.hasPermission(application))
         recalculate(advance = false)
-        // Sync initial displayKw smoothly
         _uiState.update { state ->
             state.copy(blocks = state.blocks.map { it.copy(displayKw = it.actualKw) })
         }
@@ -73,6 +72,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                 studentX = cfg.x - 0.9f,
                 studentZ = 0f,
                 studentY = 0.05f,
+                studentWalkU = if (cfg.type == BlockType.ACADEMIC) 3f else 0f,
                 lightSeeds = List(cfg.floors) { List(8) { seedRng.nextFloat() } },
                 fanSeeds = List(cfg.floors) { List(6) { seedRng.nextFloat() } },
                 acSeeds = List(cfg.floors) { List(nAc) { seedRng.nextFloat() } },
@@ -82,7 +82,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         return SimulatorUiState(
             blocks = blocks,
             selectedBlockIndex = 2,
-            simTimeMin = 1260.0,
+            simTimeMin = 660.0, // Mon 11:00 — daytime with lights & fans clearly ON!
         )
     }
 
@@ -143,6 +143,75 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    // Direct single-fixture toggle (tap a light, fan, AC, or PC inside Walk Mode / Cutaway!)
+    fun toggleSingleDevice(blockIndex: Int, kind: DeviceKind, floor: Int, deviceIndex: Int) {
+        val state = _uiState.value
+        val block = state.blocks.getOrNull(blockIndex) ?: return
+        val currentOn = block.isDeviceOn(kind, floor, deviceIndex)
+        val nextOn = !currentOn
+        val key = BlockState.deviceKey(kind, floor, deviceIndex)
+
+        _uiState.update { st ->
+            val blocks = st.blocks.toMutableList()
+            val updated = blocks[blockIndex].deviceOverrides.toMutableMap()
+            updated[key] = nextOn
+            blocks[blockIndex] = blocks[blockIndex].copy(
+                deviceOverrides = updated,
+                selectedRoom = floor.coerceIn(0, block.config.floors - 1),
+            )
+            st.copy(blocks = blocks, selectedBlockIndex = blockIndex, walkFloor = floor.coerceIn(0, block.config.floors - 1))
+        }
+        recalculate(advance = false)
+
+        val roomNo = block.config.roomNumbers.getOrElse(floor) { "F${floor + 1}" }
+        val unitKw = state.assumptions.categoryKw[kind.categoryIndex]
+        val actionWord = if (nextOn) "turned ON" else "turned OFF"
+        val delta = if (nextOn) "+${format2(unitKw)} kW" else "-${format2(unitKw)} kW"
+        val label = "${kind.label} #${deviceIndex + 1}"
+
+        appendLog(
+            "${formatTime(state.simTimeMin)} | $roomNo · $label $actionWord ($delta) via direct tap.",
+            if (nextOn) LogSeverity.WARNING else LogSeverity.VERIFIED,
+            block.config.id,
+        )
+        emitPopup(
+            title = "$roomNo · $label $actionWord",
+            message = "Direct switch in Block ${block.config.id} ($delta). Live meter updated.",
+            kind = if (nextOn) PopupKind.INFO else PopupKind.VERIFIED,
+            blockIndex = blockIndex,
+            sendOsNotification = false,
+            autoDismissMs = 2600L,
+        )
+    }
+
+    // Quick toggle all lights / fans / ACs / PCs in the current room
+    fun setRoomDevices(blockIndex: Int, kind: DeviceKind, floor: Int, turnOn: Boolean) {
+        val block = _uiState.value.blocks.getOrNull(blockIndex) ?: return
+        val total = block.seedsFor(kind, floor).size
+        if (total == 0) return
+
+        _uiState.update { st ->
+            val blocks = st.blocks.toMutableList()
+            val map = blocks[blockIndex].deviceOverrides.toMutableMap()
+            for (i in 0 until total) {
+                map[BlockState.deviceKey(kind, floor, i)] = turnOn
+            }
+            blocks[blockIndex] = blocks[blockIndex].copy(deviceOverrides = map)
+            st.copy(blocks = blocks)
+        }
+        recalculate(advance = false)
+
+        val roomNo = block.config.roomNumbers.getOrElse(floor) { "F${floor + 1}" }
+        emitPopup(
+            title = "$roomNo · All ${kind.label}s ${if (turnOn) "ON" else "OFF"}",
+            message = "$total ${kind.label.lowercase()}(s) updated inside Block ${block.config.id}.",
+            kind = if (turnOn) PopupKind.INFO else PopupKind.VERIFIED,
+            blockIndex = blockIndex,
+            sendOsNotification = false,
+            autoDismissMs = 2400L,
+        )
+    }
+
     fun updateNotificationPermission(granted: Boolean) {
         _uiState.update { it.copy(hasNotificationPermission = granted) }
     }
@@ -159,8 +228,10 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectBlock(index: Int, focusCamera: Boolean = false) {
         val clamped = index.coerceIn(0, SimulatorConstants.BLOCK_CONFIGS.lastIndex)
         _uiState.update {
+            val blk = it.blocks[clamped]
             it.copy(
                 selectedBlockIndex = clamped,
+                walkFloor = blk.activeRoomIndex,
                 cameraPreset = if (focusCamera) CameraViewPreset.BLOCK else it.cameraPreset,
             )
         }
@@ -190,15 +261,38 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 walkMode = next,
                 tourActive = if (next) false else it.tourActive,
-                walkFloor = 0,
+                walkFloor = it.selectedBlock.activeRoomIndex,
+                activeDestination = AppDestination.CAMPUS,
+            )
+        }
+    }
+
+    fun enterWalkInside(blockIndex: Int, roomIndex: Int? = null) {
+        val clampedBlock = blockIndex.coerceIn(0, SimulatorConstants.BLOCK_CONFIGS.lastIndex)
+        _uiState.update { state ->
+            val blk = state.blocks[clampedBlock]
+            val targetRoom = (roomIndex ?: blk.activeRoomIndex).coerceIn(0, blk.config.floors - 1)
+            val blocks = state.blocks.toMutableList()
+            blocks[clampedBlock] = blk.copy(selectedRoom = targetRoom)
+            state.copy(
+                blocks = blocks,
+                selectedBlockIndex = clampedBlock,
+                walkFloor = targetRoom,
+                walkMode = true,
+                tourActive = false,
+                activeDestination = AppDestination.CAMPUS,
             )
         }
     }
 
     fun stepWalkFloor(delta: Int) {
-        _uiState.update {
-            val maxFloor = (it.selectedBlock.config.floors - 1).coerceAtLeast(0)
-            it.copy(walkFloor = (it.walkFloor + delta).coerceIn(0, maxFloor))
+        _uiState.update { state ->
+            val b = state.selectedBlock
+            val maxFloor = (b.config.floors - 1).coerceAtLeast(0)
+            val next = (state.walkFloor + delta).coerceIn(0, maxFloor)
+            val blocks = state.blocks.toMutableList()
+            blocks[state.selectedBlockIndex] = b.copy(selectedRoom = next)
+            state.copy(walkFloor = next, blocks = blocks)
         }
     }
 
@@ -207,10 +301,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleDarkMode() {
-        _uiState.update {
-            val next = !(it.darkModeOverride ?: true)
-            it.copy(darkModeOverride = next)
-        }
+        _uiState.update { it.copy(darkModeOverride = !it.darkModeOverride) }
     }
 
     fun setSpeed(speed: Int) {
@@ -240,6 +331,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                         snoozeUntilMin = 0.0,
                         occupancyForced = 0,
                         lowPfAlerted = false,
+                        deviceOverrides = emptyMap(),
                     )
                 },
             )
@@ -249,14 +341,13 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetAll() {
         _uiState.update { state ->
-            val fresh = createInitialState().copy(
+            createInitialState().copy(
                 hasNotificationPermission = state.hasNotificationPermission,
                 darkModeOverride = state.darkModeOverride,
                 channels = state.channels,
                 assumptions = state.assumptions,
                 activeDestination = state.activeDestination,
             )
-            fresh
         }
         recalculate(advance = false)
         _uiState.update { it.copy(blocks = it.blocks.map { b -> b.copy(displayKw = b.actualKw) }) }
@@ -271,11 +362,13 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val next = if (current == 0) 1 else 0
+        val prefix = DeviceKind.entries[categoryIndex].prefix
         _uiState.update { state ->
             val blocks = state.blocks.toMutableList()
             val f = blocks[blockIndex].forced.toMutableList()
             f[categoryIndex] = next
-            blocks[blockIndex] = blocks[blockIndex].copy(forced = f)
+            val overrides = blocks[blockIndex].deviceOverrides.filterKeys { !it.startsWith("${prefix}_") }
+            blocks[blockIndex] = blocks[blockIndex].copy(forced = f, deviceOverrides = overrides)
             state.copy(blocks = blocks)
         }
         recalculate(advance = false)
@@ -294,7 +387,10 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
     fun setAllOn(blockIndex: Int) {
         _uiState.update { state ->
             val blocks = state.blocks.toMutableList()
-            blocks[blockIndex] = blocks[blockIndex].copy(forced = listOf(1, 1, 1, 1))
+            blocks[blockIndex] = blocks[blockIndex].copy(
+                forced = listOf(1, 1, 1, 1),
+                deviceOverrides = emptyMap(),
+            )
             state.copy(blocks = blocks)
         }
         recalculate(advance = false)
@@ -316,6 +412,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                 blocks[blockIndex] = blocks[blockIndex].copy(
                     forced = listOf(0, 0, 0, 0),
                     capacitorBankOn = true,
+                    deviceOverrides = emptyMap(),
                 )
                 state.copy(blocks = blocks)
             }
@@ -327,12 +424,14 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { state ->
             val blocks = state.blocks.toMutableList()
             val b = blocks[blockIndex]
+            val targetRoom = roomIndex ?: b.selectedRoom
             blocks[blockIndex] = b.copy(
                 forced = listOf(1, 1, 1, 1),
                 occupancyForced = 1,
-                selectedRoom = roomIndex ?: b.selectedRoom,
+                selectedRoom = targetRoom,
+                deviceOverrides = emptyMap(),
             )
-            state.copy(blocks = blocks, selectedBlockIndex = blockIndex)
+            state.copy(blocks = blocks, selectedBlockIndex = blockIndex, walkFloor = targetRoom)
         }
         recalculate(advance = false)
     }
@@ -359,8 +458,9 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { state ->
             val blocks = state.blocks.toMutableList()
             val b = blocks[blockIndex]
-            blocks[blockIndex] = b.copy(selectedRoom = roomIndex.coerceIn(0, b.config.floors - 1))
-            state.copy(blocks = blocks)
+            val clamped = roomIndex.coerceIn(0, b.config.floors - 1)
+            blocks[blockIndex] = b.copy(selectedRoom = clamped)
+            state.copy(blocks = blocks, walkFloor = clamped)
         }
     }
 
@@ -386,15 +486,14 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
     fun scenarioStressTestAllOn() {
         setTime(660.0)
         _uiState.update { state ->
-            state.copy(blocks = state.blocks.map { it.copy(forced = listOf(1, 1, 1, 1)) })
+            state.copy(blocks = state.blocks.map { it.copy(forced = listOf(1, 1, 1, 1), deviceOverrides = emptyMap()) })
         }
         recalculate(advance = false)
     }
 
     fun scenarioRandomIncident() {
         val state = _uiState.value
-        val (_, hr) = dayAndHour(state.simTimeMin)
-        val (d, _) = dayAndHour(state.simTimeMin)
+        val (d, hr) = dayAndHour(state.simTimeMin)
         if (isWorking(d, hr) || (hr >= 6 && hr < 18)) {
             setTime(1260.0)
         }
@@ -407,7 +506,10 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun scenarioSupervisorFixAll() {
         val queue = _uiState.value.blocks
-            .filter { it.alertActive || it.graceRemainingSec != null || it.forced.any { v -> v != 0 } || !it.capacitorBankOn }
+            .filter {
+                it.alertActive || it.graceRemainingSec != null ||
+                    it.forced.any { v -> v != 0 } || !it.capacitorBankOn
+            }
             .map { VerificationRequest(it.index, VerificationMode.FIX) }
         if (queue.isEmpty()) {
             emitPopup(
@@ -429,7 +531,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
             val blocks = state.blocks.toMutableList()
             val f = blocks[idx].forced.toMutableList()
             cats.forEach { f[it] = 1 }
-            blocks[idx] = blocks[idx].copy(forced = f)
+            blocks[idx] = blocks[idx].copy(forced = f, deviceOverrides = emptyMap())
             state.copy(blocks = blocks, selectedBlockIndex = idx)
         }
     }
@@ -504,7 +606,9 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { state ->
             state.copy(
                 demoStep = 0,
-                blocks = state.blocks.map { it.copy(forced = listOf(0, 0, 0, 0), capacitorBankOn = true) },
+                blocks = state.blocks.map {
+                    it.copy(forced = listOf(0, 0, 0, 0), capacitorBankOn = true, deviceOverrides = emptyMap())
+                },
             )
         }
         setTime(1260.0)
@@ -536,6 +640,12 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                     VerificationMode.CATEGORY -> block.forced.toMutableList().apply { this[req.categoryIndex] = -1 }
                     VerificationMode.FIX -> listOf(0, 0, 0, 0)
                 }
+                val clearedOverrides = when (req.mode) {
+                    VerificationMode.CATEGORY -> block.deviceOverrides.filterKeys {
+                        !it.startsWith("${DeviceKind.entries[req.categoryIndex].prefix}_")
+                    }
+                    else -> emptyMap()
+                }
                 val detail = when (req.mode) {
                     VerificationMode.BLOCK_OFF -> "all loads forced OFF"
                     VerificationMode.CATEGORY -> "${SimulatorConstants.CATEGORIES[req.categoryIndex]} OFF"
@@ -554,6 +664,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 block.copy(
                     forced = newForced,
+                    deviceOverrides = clearedOverrides,
                     capacitorBankOn = if (req.mode == VerificationMode.FIX) true else block.capacitorBankOn,
                     occupancyForced = if (block.occupancyForced == 1) -1 else block.occupancyForced,
                 )
@@ -643,7 +754,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
 
         _uiState.update { state ->
             val (d, hr) = dayAndHour(state.simTimeMin)
-            val dm = state.speed / 4.0 // simulated minutes per 250ms tick
+            val dm = state.speed / 4.0
             val dtH = dm / 60.0
             val mult = if (state.fastGrace) 4.0 else 1.0
             val tariff = state.assumptions.tariffInr
@@ -659,18 +770,25 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
 
             val nextBlocks = state.blocks.map { old ->
                 val f = scheduleFraction(old.config, d, hr)
-                var exp = 0.0
-                var act = 0.0
-                var kv = 0.0
-                val rf = MutableList(4) { 0.0 }
-                for (i in 0..3) {
-                    val maxK = old.config.counts[i] * catKw[i]
-                    val r = when (old.forced[i]) {
+                val baseFracs = List(4) { i ->
+                    when (old.forced[i]) {
                         1 -> 1.0
                         -1 -> 0.0
                         else -> f[i]
                     }
-                    rf[i] = r
+                }
+                val tempForOverrides = old.copy(effectiveFractions = baseFracs)
+                var exp = 0.0
+                var act = 0.0
+                var kv = 0.0
+                for (i in 0..3) {
+                    val maxK = old.config.counts[i] * catKw[i]
+                    val kind = DeviceKind.entries[i]
+                    val r = if (old.deviceOverrides.keys.any { it.startsWith("${kind.prefix}_") }) {
+                        tempForOverrides.effectiveFixtureFraction(kind)
+                    } else {
+                        baseFracs[i]
+                    }
                     exp += maxK * f[i]
                     act += maxK * r
                     kv += (maxK * r) / SimulatorConstants.CATEGORY_PF[i]
@@ -741,7 +859,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                                 val tempBlock = old.copy(
                                     actualKw = noisyAct,
                                     expectedKw = exp,
-                                    effectiveFractions = rf,
+                                    effectiveFractions = baseFracs,
                                     occupancyCount = occ,
                                 )
                                 val reason = buildWasteReason(tempBlock, d, tariff, co2Factor)
@@ -805,7 +923,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
                 }
 
                 old.copy(
-                    effectiveFractions = rf,
+                    effectiveFractions = baseFracs,
                     actualKw = noisyAct,
                     expectedKw = exp,
                     powerFactor = pf,
@@ -916,12 +1034,13 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
         kind: PopupKind,
         blockIndex: Int?,
         sendOsNotification: Boolean = true,
+        autoDismissMs: Long = 5500L,
     ) {
         val state = _uiState.value
         val chLabel = when (kind) {
             PopupKind.OVERLOAD -> "Grid Protection"
             PopupKind.VERIFIED -> "Supervisor Log"
-            PopupKind.INFO -> "Simulator"
+            PopupKind.INFO -> "Room Switch"
             else -> activeChannelLabel(state.channels)
         }
         val id = nextPopupId++
@@ -934,14 +1053,12 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
             blockIndex = blockIndex,
         )
         _uiState.update { st ->
-            st.copy(popups = (listOf(popup) + st.popups).take(3))
+            st.copy(popups = (listOf(popup) + st.popups).take(2))
         }
-        // Auto-dismiss in-app popup after 6s
         viewModelScope.launch {
-            delay(6000L)
+            delay(autoDismissMs)
             dismissPopup(id)
         }
-        // Dispatch native Android heads-up popup notification
         if (sendOsNotification && state.channels.systemPopupsEnabled) {
             GridNotificationManager.showHeadsUpNotification(
                 context = getApplication(),
@@ -962,7 +1079,7 @@ class SimulatorViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun buildWasteReason(block: BlockState, day: Int, tariff: Double, co2: Double): String {
-        fun countOn(i: Int) = (block.effectiveFractions[i] * block.config.counts[i]).roundToInt()
+        fun countOn(i: Int) = (block.effectiveFixtureFraction(DeviceKind.entries[i]) * block.config.counts[i]).roundToInt()
         val ex = max(0.0, block.actualKw - block.expectedKw)
         val endReason = when {
             block.config.type == BlockType.HOSTEL -> "Daytime quiet hours (09:00-17:00) and rooms are empty"
