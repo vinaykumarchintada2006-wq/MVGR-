@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MVGR Campus Energy Simulator</title>
+<meta name="claude:search" content="MVGR campus energy simulator, SANKALP 2.0 SK-EEE-01. A 3D smart-grid prototype of a large campus with trees and street lights and six big blocks you can walk into, a student who walks in and out of rooms, a room-number dashboard per block, spinning fans, tube lights, ACs and lab PCs, an 11 kV transformer yard and smart meters. Adds an Electrical Supervisor workflow: 10-minute grace period countdown, simulated corner CCTV with a 3D student and occupancy count, Waste Detective explanations, and a human verification modal before any simulated switch-off.">
+<meta name="theme-color" content="#0d1822">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1822;--panel:#15252f;--line:#27404d;--tx:#e6eef2;--mut:#8fa6b2;--g:#3fbf7f;--y:#f0b43c;--o:#ff9a3c;--r:#ef4b4b;--ac:#4cc3e8;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eaf0f3;--panel:#fff;--line:#cdd9df;--tx:#13212b;--mut:#566e7b;--ac:#0b7aa0;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#0d1822;--panel:#15252f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Manrope,system-ui,sans-serif;line-height:1.4;font-size:13px}
+.app{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);gap:10px;padding:10px;max-width:1450px;margin:auto}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:19px;font-weight:800;margin:0}.clock{font-size:20px;font-weight:800;color:var(--ac);font-variant-numeric:tabular-nums}
+.role{font-size:11.5px;color:var(--mut)}.role b{color:var(--ac)}
+.banner{grid-column:1/-1;background:rgba(240,180,60,.12);border:1px solid var(--y);border-radius:10px;padding:7px 10px;font-size:12px}
+.banner summary{cursor:pointer;font-weight:600}.banner ul{margin:6px 0 0;padding-left:18px}.banner li{margin-bottom:3px}
+.left{display:flex;flex-direction:column;gap:10px;min-width:0}
+.stage{position:relative;height:min(72vh,680px);min-height:360px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.lab{position:absolute;left:0;top:0;pointer-events:none;font-weight:800;font-size:11.5px;padding:2px 7px;border-radius:10px;background:rgba(10,20,28,.85);color:#fff;border:2px solid var(--g);white-space:nowrap}
+.vb{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:5px;max-width:75%}
+.vb button{background:rgba(10,20,28,.75);color:#fff;border-color:rgba(255,255,255,.25);padding:5px 9px}
+.hint{position:absolute;left:10px;bottom:8px;font-size:11px;color:#fff;opacity:.8;pointer-events:none;text-shadow:0 1px 3px #000;max-width:60%}
+#cctv{position:absolute;left:10px;bottom:48px;width:168px;height:112px;border:3px solid #556;border-radius:6px;background:#000;box-shadow:0 3px 12px rgba(0,0,0,.5);pointer-events:none;z-index:2}
+#toasts{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;width:min(290px,60%);pointer-events:none}
+.toast{background:#1f2c33;color:#fff;border-left:4px solid #25d366;border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.4);animation:in .3s}
+@keyframes in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:560px){.kp{grid-template-columns:repeat(2,1fr)}}
+.k{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.k b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.k span{font-size:11px;color:var(--mut)}
+aside{display:flex;flex-direction:column;gap:10px;min-width:0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}.box h2{font-size:12.5px;margin:0 0 7px;font-weight:600;color:var(--mut)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--tx);border-radius:8px;padding:7px 10px;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+button:hover:not(:disabled){border-color:var(--ac)}button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}button:disabled{opacity:.4;cursor:not-allowed}
+button.on{border-color:var(--ac);color:var(--ac)}.vb button.on{background:var(--ac);color:#04202b}
+button.warn{background:var(--r);border-color:var(--r);color:#fff}button.ok{background:var(--g);border-color:var(--g);color:#06210f}
+button.leak{border-color:var(--r);color:var(--r);background:rgba(239,75,75,.12)}button.pri{background:var(--ac);border-color:var(--ac);color:#04202b}
+#status{font-size:14px;font-weight:600;border-left:4px solid var(--g);padding-left:10px;min-height:40px;transition:border-color .4s}
+.row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;padding:5px 6px}.row.sel{background:rgba(76,195,232,.15)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;transition:background .5s}.row .v{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
+.f{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0}.f dt{color:var(--mut)}.f dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sw button{text-align:left}
+label.ch{display:inline-flex;gap:5px;align-items:center;margin-right:10px}
+input[type=number],select{font:inherit;padding:4px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--tx)}input[type=number]{width:64px}select{max-width:100%}select option{color:#000}
+#log{height:130px;overflow:auto}#log p{margin:0 0 5px;padding:5px 8px;border-left:3px solid var(--r);background:rgba(239,75,75,.1);border-radius:4px;font-size:12px}
+#log p.ok{border-color:var(--g);background:rgba(63,191,127,.1)}#log p.wn{border-color:var(--y);background:rgba(240,180,60,.1)}#log p.vf{border-color:var(--ac);background:rgba(76,195,232,.12)}
+canvas#ch{width:100%;height:90px;display:block}.lg{font-size:11px;color:var(--mut)}
+.why{font-size:12.5px;border-left:4px solid var(--g);padding-left:9px;margin-bottom:6px}.why.r{border-color:var(--r)}.why.o{border-color:var(--o)}
+.step{font-size:12px;margin:0 0 6px}.step b{color:var(--ac)}
+#pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(4,42px);grid-template-rows:repeat(2,42px);gap:4px;touch-action:none}#pad[hidden]{display:none}#pad button{background:rgba(10,20,28,.8);color:#fff;border-color:rgba(255,255,255,.3);padding:0;font-size:15px}#pad [data-k=w]{grid-column:2}#pad [data-k=q]{grid-row:2;grid-column:1}#pad [data-k=s]{grid-row:2;grid-column:2}#pad [data-k=e]{grid-row:2;grid-column:3}#pad [data-k=r]{grid-column:4}#pad [data-k=f]{grid-row:2;grid-column:4}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}#modal[hidden]{display:none}
+.mc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:430px;width:100%}.mc h3{margin:0 0 8px;font-size:16px}.mc p{margin:0 0 6px;font-size:12.5px}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+details.as summary{cursor:pointer;font-weight:600;color:var(--mut)}.as label{display:inline-flex;align-items:center;gap:5px;margin:6px 10px 0 0}
+.dt{width:100%;border-collapse:collapse;font-size:11.5px}.dt th{color:var(--mut);font-weight:600;text-align:left;padding:3px 4px}.dt td{padding:4px;border-top:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}.dt tr.oc td{background:rgba(63,191,127,.14)}.dt tr.wt td{background:rgba(239,75,75,.1)}.dt button{padding:3px 8px;font-size:11px}.tabs{display:flex;gap:5px;margin-bottom:6px}.tabs button{flex:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><h1>MVGR Campus Energy Simulator</h1><div class="role">SANKALP 2.0 · SK-EEE-01 · Logged in: <b>Electrical Supervisor</b> (Campus Electricity Desk, Blocks A–F)</div></div><div class="clock" id="clock"></div></header>
+<details class="banner"><summary>Software-only virtual prototype: every action here is simulated (tap for details)</summary><ul>
+<li>MVGR does not currently have physical smart meters, cameras or automated classroom switches. Meters, camera and switching here are virtual.</li>
+<li>Switching is simulated. No real electrical power is cut off.</li>
+<li>Wattages, the Rs 7.5/unit tariff and 0.82 kg CO2/kWh are illustrative, editable assumptions (see "Edit assumptions").</li>
+<li>Future hardware would protect classroom privacy with Edge AI (people count only, no video stored) or mmWave presence sensors.</li>
+<li>"No response" does not mean a room is empty. There is no blind auto-cutoff: the Electrical Supervisor must verify before any switch-off.</li></ul></details>
+<div class="left">
+<div class="stage"><canvas id="c"></canvas><canvas id="cctv" aria-label="Simulated corner camera"></canvas><div id="toasts"></div>
+<div class="vb" id="vb"><button data-v="o" class="on">Overview</button><button data-v="g">Ground view</button><button data-v="t">Top view</button><button data-v="x">Transformer</button><button data-v="b">Selected block</button><button data-v="i">Look inside</button><button id="vIn" class="ok">Student IN</button><button id="vOut" class="leak">Student OUT</button><button id="walk">Walk mode</button><button id="roofb">Open roofs</button><button id="tour">360 tour</button></div>
+<div class="hint" id="hint">Drag: look around · Scroll: zoom · Click a building, meter, light, fan or AC to switch it</div><div id="pad" hidden><button data-k="w">&#9650;</button><button data-k="q">&#9664;</button><button data-k="s">&#9660;</button><button data-k="e">&#9654;</button><button data-k="r">Up</button><button data-k="f">Dn</button></div></div>
+<div class="kp"><div class="k"><b id="k1">0</b><span>Campus load (kW)</span></div><div class="k"><b id="k2">0</b><span>Waste now (kW)</span></div><div class="k"><b id="k3">₹0</b><span>Money lost</span></div><div class="k"><b id="k4">0</b><span>kg CO2 wasted</span></div></div>
+<div class="box"><h2>Campus load: actual (solid) vs expected (dashed)</h2><canvas id="ch"></canvas></div>
+</div>
+<aside>
+<div class="box"><div id="status" aria-live="polite"></div></div>
+<div class="box"><h2>Block dashboard (room numbers)</h2><div class="tabs" id="dtabs"></div><div id="dsum" class="lg" style="margin-bottom:6px"></div><div style="overflow-x:auto"><table class="dt"><thead><tr><th>Room</th><th>Lights</th><th>Fans</th><th>ACs</th><th>PCs</th><th>People</th><th>Student</th></tr></thead><tbody id="dtab"></tbody></table></div></div>
+<div class="box"><h2>Waste Detective (why was it flagged?)</h2><div id="why"></div></div>
+<div class="box"><h2>Guided demo (SK-EEE-01 flow)</h2><p class="step" id="demoTxt"></p><div class="btns"><button id="demoBtn" class="pri"></button><button id="demoRst">Restart demo</button></div></div>
+<div class="box"><h2>Transformer (11 kV / 415 V, 200 kVA) and main meter</h2><dl class="f" id="trd" style="margin-top:0"></dl></div>
+<div class="box"><h2>Simulation</h2>
+<div class="btns" id="spd"><button data-s="1" class="on">1x</button><button data-s="5">5x</button><button data-s="15">15x</button><button data-s="60">60x</button><button id="pause">Pause</button><button id="rst">Reset all</button></div>
+<div style="margin-top:6px"><label class="ch"><input type="checkbox" id="fast">Fast grace countdown (demo, 4x)</label></div>
+<div class="btns" style="margin-top:6px"><button data-t="660">Mon 11:00</button><button data-t="1020">Mon 17:00</button><button data-t="1260" class="on">Mon 21:00</button><button data-t="1380">Mon 23:00</button><button data-t="1620">Tue 03:00</button><button data-t="9480">Sun 14:00</button></div></div>
+<div class="box"><h2 id="bt">Controls</h2><div class="lg">Tap a button, or tap a light, fan or AC inside the building. It cycles Auto, Forced ON, then Forced OFF (asks the supervisor to verify first).</div>
+<div class="sw" id="sw" style="margin-top:6px"></div>
+<div class="btns" style="margin-top:6px"><button id="allon" class="warn">All ON</button><button id="alloff" class="leak">All OFF (verify)</button><button id="allauto" class="ok">All AUTO</button></div>
+<div class="btns" style="margin-top:6px"><button id="stIn" class="ok">Student IN (walks inside)</button><button id="stOut" class="leak">Student OUT (walks outside)</button><button id="stAuto">Auto occupancy</button></div>
+<div style="margin-top:6px" class="lg">Camera room: <select id="roomSel"></select></div>
+<dl class="f" id="det"></dl></div>
+<div class="box"><h2>Scenarios (simulated incidents)</h2><div class="btns"><button id="s1" class="leak">Night: ACs left on in Block C</button><button id="s2" class="leak">Sunday: lab PCs on in Block B</button><button id="s3" class="leak">Night: lights on in Block A</button><button id="s5" class="leak">Stress test: everything on</button><button id="s4" class="leak">Random incident</button><button id="fix" class="ok">Supervisor fixes everything (verify)</button></div></div>
+<div class="box"><h2>Blocks (live)</h2><div id="list"></div></div>
+<div class="box"><h2>Alert and action log</h2>
+<div style="margin-bottom:6px"><label class="ch"><input type="checkbox" id="c1" checked>WhatsApp</label><label class="ch"><input type="checkbox" id="c2">Telegram</label><label class="ch"><input type="checkbox" id="c3" checked>Email</label> <span class="lg">alerts are simulated</span></div>
+<div id="log"><span class="lg">No alerts yet.</span></div></div>
+<div class="box"><details class="as"><summary>Edit assumptions (illustrative values)</summary>
+<label>Tariff Rs/unit <input type="number" id="tar" value="7.5" step="0.5" min="1"></label>
+<label>kg CO2/kWh <input type="number" class="asin" id="co2" value="0.82" step="0.01" min="0"></label>
+<label>Light kW <input type="number" class="asin" data-i="0" value="0.04" step="0.01" min="0"></label>
+<label>Fan kW <input type="number" class="asin" data-i="1" value="0.075" step="0.005" min="0"></label>
+<label>AC kW <input type="number" class="asin" data-i="2" value="1.5" step="0.1" min="0"></label>
+<label>PC kW <input type="number" class="asin" data-i="3" value="0.2" step="0.01" min="0"></label></details></div>
+</aside></div>
+<div id="modal" hidden><div class="mc" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt">Verify before switch-off</h3><p id="mb"></p>
+<div class="mg"><button id="vEmpty" class="ok" data-vr="empty">Empty</button><button data-vr="occ">Occupied</button><button data-vr="auth">Authorized Activity</button><button data-vr="fault">Faulty Equipment</button></div>
+<p class="lg">Only "Empty" runs the simulated switch-off. Every decision is saved in the log.</p><button id="mcancel">Cancel</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const CAT=['Lights','Fans','ACs','Lab PCs'],KW=[.04,.075,1.5,.2],PFC=[.92,.85,.82,.9],RATING=200,GRACE=600;let CO2=.82;
+const HEX=[0x3fbf7f,0xf0b43c,0xef4b4b,0xff9a3c],CSS=['var(--g)','var(--y)','var(--r)','var(--o)'],ST=['#3fbf7f','#f0b43c','#ef4b4b','#ff9a3c'];
+const B=[
+{id:'A',n:'Lecture Hall',cam:'LH',rooms:['Lecture Hall 101','Lecture Hall 201','Lecture Hall 301'],c:[150,80,6,4],ty:'a',fl:3,x:-4.8,z:-2.8,col:'#d8c7a6'},
+{id:'B',n:'CSE Lab',cam:'CSE',rooms:['CSE Lab 1','CSE Lab 2','CSE Lab 3'],c:[100,40,10,120],ty:'a',fl:3,x:0,z:-2.8,col:'#c3ced8'},
+{id:'C',n:'Main Block',cam:'MAIN',rooms:['Class Room 101','Seminar Hall 201','Class Room 301','Class Room 401'],c:[120,50,18,10],ty:'a',fl:4,x:4.8,z:-2.8,col:'#e0b9a0'},
+{id:'D',n:'EEE Lab',cam:'EEE',rooms:['EEE Machines Lab','EEE Circuits Lab'],c:[100,40,4,40],ty:'a',fl:2,x:-4.8,z:2.8,col:'#bcd3c4'},
+{id:'E',n:'Admin',cam:'ADMIN',rooms:['Admin Office','Principal Office'],c:[60,30,8,30],ty:'a',fl:2,x:0,z:2.8,col:'#d3c4dc'},
+{id:'F',n:'Hostel',cam:'HOSTEL',rooms:['Hostel Floor 1 (101-110)','Hostel Floor 2 (201-210)','Hostel Floor 3 (301-310)','Hostel Floor 4 (401-410)','Hostel Floor 5 (501-510)'],c:[200,160,0,80],ty:'h',fl:5,x:4.8,z:2.8,col:'#dcd2b0'}];
+let t=1260,sel=2,speed=1,paused=false,Wk=0,wasteNow=0,hist=[],MD=0,Ek=0,over=false,tour=false,nt=0,lastSel=-1,TR={kva:0,pct:0,temp:35,pf:.95,kw:0};
+const TAR=()=>+$('tar').value||7.5,dh=()=>({d:Math.floor(t/1440)%7,hr:(t%1440)/60}),working=(d,hr)=>d<5&&hr>=9&&hr<17;
+const DM=()=>speed/4;
+function fr(b,d,hr){
+ if(b.ty==='h')return hr>=6&&hr<18?[.2,.1,0,.1]:hr>=18&&hr<23?[1,.8,0,.6]:[.4,.7,0,.05];
+ if(working(d,hr))return[.9,.8,.8,.8];if(d<5&&hr>=17&&hr<17.1667)return[.3,.2,.2,.1];return[.03,0,0,.02]}
+function rebase(){B.forEach(b=>{const f=b.ty==='h'?[1,.8,0,.6]:[.9,.8,.8,.8];b.base=Math.max(.5,b.c.reduce((s,n,i)=>s+n*KW[i]*f[i],0))})}
+const NO={A:['LH-101','LH-201','LH-301'],B:['CSE-101','CSE-201','CSE-301'],C:['C-101','C-201','C-301','C-401'],D:['EEE-101','EEE-201'],E:['ADM-101','ADM-201'],F:['101-110','201-210','301-310','401-410','501-510']};B.forEach(b=>b.no=NO[b.id]);
+B.forEach(b=>{Object.assign(b,{f:[0,0,0,0],rf:[0,0,0,0],bank:true,a:0,e:0,da:0,pf:.94,kva:0,st:0,w:0,kwh:0,lit:-1,occF:0,occ:0,gr:null,al:false,auth:false,flt:false,snz:0,room:0,lowp:false,col3:new THREE.Color(HEX[0])})});rebase();
+const f1=n=>n.toFixed(1),inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const tm=()=>{const{d}=dh(),m=Math.floor(t%1440);return DAYS[d]+' '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const roomOf=b=>{const r=Math.min(b.room,b.fl-1);return 'Room '+b.no[r]+' ('+b.rooms[r]+')'};
+const occOf=(b,d,hr)=>b.occF===1?1:b.occF===-1?0:b.ty==='h'?(hr<9||hr>=17?1:0):(working(d,hr)?1:0);
+
+function why(b){
+ const{d}=dh(),n=i=>Math.round(b.rf[i]*b.c[i]),ex=Math.max(0,b.a-b.e);
+ const end=b.ty==='h'?'Daytime quiet hours (09:00-17:00) and rooms are empty':d>=5?'No classes are scheduled today':'Timetable ended at 17:00';
+ const pr=[];if(n(0)>0)pr.push(`Lights (${n(0)}/${b.c[0]})`);if(n(1)>0)pr.push(`Fans (${n(1)}/${b.c[1]})`);
+ const sc2=[];if(n(2)>0)sc2.push(`ACs (${n(2)}/${b.c[2]})`);if(n(3)>0)sc2.push(`monitors/PCs (${n(3)}/${b.c[3]})`);
+ return `Block ${b.id} (${b.n}) / ${roomOf(b)}: ${end}. Camera counts ${b.occ} people. ${pr.length?pr.join(' & ')+' left ON':'No lights or fans on'}${sc2.length?' (secondary: '+sc2.join(', ')+' also active)':''}. Excess load ${f1(ex)} kW = ${inr(ex*TAR())}/hour and ${f1(ex*CO2)} kg CO2/hour.`}
+function logAdd(m,c){const l=$('log');if(l.querySelector('span'))l.innerHTML='';const p=document.createElement('p');p.className=c||'';p.textContent=m;l.prepend(p);while(l.children.length>30)l.lastChild.remove()}
+
+function calc(adv){
+ const{d,hr}=dh(),dtH=DM()/60,mult=$('fast').checked?4:1;let tot=0,ex=0,kva=0;wasteNow=0;
+ B.forEach(b=>{
+  const f=fr(b,d,hr);let e=0,a=0,kv=0;
+  for(let i=0;i<4;i++){const k=b.c[i]*KW[i],r=b.f[i]===1?1:b.f[i]===-1?0:f[i];b.rf[i]=r;e+=k*f[i];a+=k*r;kv+=k*r/PFC[i]}
+  let pf=a>0?a/kv:.95;pf=b.bank?Math.min(.97,pf+.08):pf;
+  b.e=e;b.a=a*(.97+Math.random()*.06);b.pf=pf;b.kva=b.a/pf;tot+=b.a;ex+=e;kva+=b.kva;
+  b.occ=occOf(b,d,hr);
+  const tOK=b.ty==='a'?!working(d,hr):(hr>=9&&hr<17),exc=b.a-b.e;
+  const raw=tOK&&b.occ===0&&exc>.15*b.base;
+  if(!raw){b.auth=false;b.flt=false;b.snz=0}
+  const cond=raw&&!b.auth&&!b.flt&&t>=b.snz;
+  if(cond){
+   wasteNow+=Math.max(0,exc);
+   if(!b.al){
+    if(b.gr==null){b.gr=GRACE;alertMsg(b,3)}
+    if(adv){b.gr-=DM()*60*mult;if(b.gr<=0){b.gr=null;b.al=true;alertMsg(b,2)}}}
+   if(adv){const w=Math.max(0,exc)*dtH;b.w+=w;Wk+=w}
+  }else{if(b.al)alertMsg(b,0);b.al=false;b.gr=null}
+  if(adv)b.kwh+=b.a*dtH;
+  const low=pf<.9&&b.a>2;b.st=b.al?2:b.gr!=null?3:low?1:0;
+  if(!b.al&&b.gr==null&&low&&!b.lowp)alertMsg(b,1);
+  b.lowp=low;drawMeter(b);updInt(b)});
+ const ld=kva/RATING;TR={kw:tot,kva,pct:ld*100,pf:tot/Math.max(kva,.1),temp:35+55*Math.min(ld,1.5)**2};MD=Math.max(MD,kva);
+ if(ld>1&&!over){over=true;toast('Transformer overload',`${f1(kva)} kVA on a ${RATING} kVA transformer (${Math.round(ld*100)}%).`,'var(--r)')}else if(ld<.95)over=false;
+ if(adv){nt++;if(nt%4===0){hist.push([tot,ex]);if(hist.length>60)hist.shift()}Ek+=tot*dtH;t+=DM()}
+ text()}
+function toast(h,m,c){const o=document.createElement('div');o.className='toast';if(c)o.style.borderColor=c;o.innerHTML=`<b>${h}</b><br>${m}`;$('toasts').prepend(o);setTimeout(()=>o.remove(),5500)}
+function alertMsg(b,k){
+ const ch=['WhatsApp','Telegram','Email'].filter((_,i)=>$('c'+(i+1)).checked).join(' + ')||'No channel';
+ if(k===2){logAdd(`${tm()} | ${ch} (simulated) to Electrical Supervisor. ${why(b)} Verify, then switch off.`);toast('Waste alert: Block '+b.id,`${f1(Math.max(0,b.a-b.e))} kW wasted in ${roomOf(b)}. ${inr(Math.max(0,b.a-b.e)*TAR())} per hour.`)}
+ else if(k===3)logAdd(`${tm()} | Checking Block ${b.id} / ${roomOf(b)}: camera Person: 0 but load is ${f1(Math.max(0,b.a-b.e))} kW above schedule. Grace period ${mmss(GRACE)} started.`,'wn');
+ else if(k===1){logAdd(`${tm()} | Block ${b.id}: power factor ${b.pf.toFixed(2)} is below 0.90. Check the capacitor bank.`,'wn');toast('Low power factor: Block '+b.id,'cos phi = '+b.pf.toFixed(2),'var(--y)')}
+ else logAdd(`${tm()} | Block ${b.id} is back to normal.`,'ok')}
+
+/* ---------- verification modal (no blind auto-cutoff) ---------- */
+let vq=[],vcur=null;
+function ask(items){vq=items.slice();nextAsk()}
+function nextAsk(){
+ if(!vq.length){$('modal').hidden=true;vcur=null;calc(false);return}
+ vcur=vq.shift();const b=B[vcur.bi];sel=vcur.bi;const ex=Math.max(0,b.a-b.e);
+ $('mt').textContent=vcur.mode==='cat'?`Verify before turning OFF ${CAT[vcur.i]}`:vcur.mode==='off'?'Verify before switching Block '+b.id+' OFF':'Verify before Supervisor fix: Block '+b.id;
+ $('mb').innerHTML=`<b>Block ${b.id} (${b.n}) / ${roomOf(b)}</b><br>Camera: Person: ${b.occ} | ${b.occ?'Occupied':'ROOM EMPTY'}<br>Load ${f1(b.a)} kW (expected ${f1(b.e)}), excess ${f1(ex)} kW = ${inr(ex*TAR())}/hour.<br>Please check the room. "No response" does not mean empty.`;
+ $('vEmpty').disabled=b.occ>0;$('vEmpty').title=b.occ>0?'Camera shows a person. Mark Occupied or Authorized Activity.':'';
+ $('modal').hidden=false;(b.occ>0?document.querySelector('[data-vr=occ]'):$('vEmpty')).focus()}
+function verdict(v){
+ if(!vcur)return;const b=B[vcur.bi],m=vcur,pre=`${tm()} | Supervisor verification, Block ${b.id} / ${roomOf(b)}: `,ws=`${inr(b.w*TAR())} wasted so far`;
+ if(v==='empty'){
+  if(m.mode==='off'){b.f=[-1,-1,-1,-1];logAdd(pre+`marked EMPTY. Simulated switch-off executed (all loads forced OFF). ${ws}.`,'vf')}
+  else if(m.mode==='cat'){b.f[m.i]=-1;logAdd(pre+`marked EMPTY. Simulated switch-off executed (${CAT[m.i]} OFF). ${ws}.`,'vf')}
+  else{b.f=[0,0,0,0];b.bank=true;logAdd(pre+`marked EMPTY. Simulated switch-off executed (loads released to timetable). ${ws}.`,'vf')}
+  if(b.occF===1)b.occF=-1}
+ else if(v==='occ'){b.snz=t+30;logAdd(pre+'marked OCCUPIED. No switch-off. Alert snoozed for 30 minutes.','vf')}
+ else if(v==='auth'){b.auth=true;logAdd(pre+'marked AUTHORIZED ACTIVITY. No switch-off, alert cleared.','vf')}
+ else{b.flt=true;logAdd(pre+'marked FAULTY EQUIPMENT. No switch-off, maintenance ticket raised (simulated).','vf')}
+ nextAsk()}
+document.querySelectorAll('[data-vr]').forEach(x=>x.onclick=()=>verdict(x.dataset.vr));
+function cancelAsk(){if(vcur)logAdd(`${tm()} | Supervisor cancelled the switch-off for Block ${B[vcur.bi].id}. Nothing was changed.`,'vf');vq=[];vcur=null;$('modal').hidden=true;calc(false)}
+$('mcancel').onclick=cancelAsk;addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden)cancelAsk()});
+
+$('list').innerHTML=B.map((b,i)=>`<button class="row" data-i="${i}"><span class="dot"></span>Block ${b.id} ${b.n}<span class="v">0 kW</span></button>`).join('');
+const rows=[...document.querySelectorAll('.row')];rows.forEach((r,i)=>{B[i].dot=r.querySelector('.dot');B[i].v=r.querySelector('.v');r.onclick=()=>{sel=i;text()}});
+$('sw').innerHTML=CAT.map(()=>'<button></button>').join('')+'<button id="bank"></button>';
+const sws=[...document.querySelectorAll('#sw button')];
+sws.slice(0,4).forEach((x,i)=>x.onclick=()=>cyc(sel,i));
+function cyc(bi,i){const b=B[bi],v=b.f[i];sel=bi;if(v===1){ask([{bi,mode:'cat',i}]);return}b.f[i]=v===0?1:0;calc(false)}
+$('bank').onclick=()=>{B[sel].bank=!B[sel].bank;calc(false)};
+$('allon').onclick=()=>{B[sel].f=[1,1,1,1];calc(false)};
+$('alloff').onclick=()=>ask([{bi:sel,mode:'off'}]);
+$('allauto').onclick=()=>{const b=B[sel];if(b.f.some(v=>v===1)){ask([{bi:sel,mode:'fix'}])}else{b.f=[0,0,0,0];b.bank=true;calc(false)}};
+function studentIn(i){const b=B[i];b.f=[1,1,1,1];b.occF=1}
+$('stIn').onclick=()=>{studentIn(sel);calc(false)};$('stOut').onclick=()=>{B[sel].occF=-1;calc(false)};$('stAuto').onclick=()=>{B[sel].occF=0;calc(false)};
+$('roomSel').onchange=e=>{B[sel].room=+e.target.value;text()};
+function renderRoomSel(){const b=B[sel];$('roomSel').innerHTML=b.rooms.map((n,i)=>`<option value="${i}">${i?'Floor '+(i+1):'Ground'}: ${n}</option>`).join('');$('roomSel').value=Math.min(b.room,b.fl-1)}
+
+function text(){
+ const{d,hr}=dh();$('clock').textContent=tm()+(working(d,hr)?'  (classes)':'  (after hours)');
+ $('k1').textContent=f1(TR.kw);$('k2').textContent=f1(wasteNow);$('k3').textContent=inr(Wk*TAR());$('k4').textContent=f1(Wk*CO2);
+ const bad=B.filter(b=>b.al),chk=B.filter(b=>b.gr!=null),w=B.filter(b=>b.st===1),s=$('status');
+ if(TR.pct>100){s.textContent=`TRANSFORMER OVERLOAD: ${Math.round(TR.pct)}% loaded. Switch off non-essential loads.`;s.style.borderColor='var(--r)'}
+ else if(bad.length){s.textContent=`WASTE ALERT: ${bad.map(b=>'Block '+b.id).join(', ')} still using ${f1(wasteNow)} kW above schedule after the grace period. Verify, then switch off. About ${inr(wasteNow*TAR()*12*30)} per month if this repeats every night.`;s.style.borderColor='var(--r)'}
+ else if(chk.length){const b=chk.reduce((m,x)=>x.gr<m.gr?x:m);s.textContent=`Checking Block ${b.id} (${roomOf(b)})... Grace Period: ${mmss(b.gr)} remaining.${chk.length>1?` (${chk.length} blocks being checked)`:''}`;s.style.borderColor='var(--o)'}
+ else if(w.length){s.textContent=`WATCH: ${w.map(b=>'Block '+b.id).join(', ')} has power factor below 0.90 (possible kVA penalty).`;s.style.borderColor='var(--y)'}
+ else{s.textContent='All blocks are normal.';s.style.borderColor='var(--g)'}
+ const fl=B.filter(b=>b.al||b.gr!=null);
+ $('why').innerHTML=fl.length?fl.map(b=>`<div class="why ${b.al?'r':'o'}"><b>${b.al?'ALERT':'Grace '+mmss(b.gr)}:</b> ${why(b)}</div>`).join(''):`<div class="why">No unexplained load. Timetable, camera count and meters agree for all six blocks.</div>`;
+ const tc=TR.pct>100?'var(--r)':TR.pct>80?'var(--y)':'inherit';
+ $('trd').innerHTML=`<dt>Load</dt><dd style="color:${tc}">${f1(TR.kva)} kVA of ${RATING} (${Math.round(TR.pct)}%)</dd><dt>Winding temp (est.)</dt><dd>${Math.round(TR.temp)} C</dd><dt>Campus PF</dt><dd>${TR.pf.toFixed(2)}</dd><dt>Max demand</dt><dd>${f1(MD)} kVA</dd><dt>Energy today</dt><dd>${Math.round(Ek)} kWh</dd>`;
+ rows.forEach((r,i)=>r.classList.toggle('sel',i===sel));
+ if(lastSel!==sel){lastSel=sel;renderRoomSel()}
+ const b=B[sel];$('bt').textContent=`Controls: Block ${b.id} ${b.n}`;
+ sws.slice(0,4).forEach((x,i)=>{const s=b.f[i];x.textContent=`${CAT[i]}: ${s===1?'FORCED ON':s===-1?'FORCED OFF':'AUTO'} (${Math.round(b.rf[i]*b.c[i])}/${b.c[i]} on)`;x.className=s===1?'leak':s===-1?'on':''});
+ $('bank').textContent='Capacitor bank '+(b.bank?'ON':'OFF');$('bank').className=b.bank?'on':'warn';
+ const I=b.a*1000/(1.732*415*b.pf);
+ $('det').innerHTML=`<dt>Camera</dt><dd>Person: ${b.occ} (${b.occF?'manual':'auto'}) | ${b.occ?'Occupied':'Empty'}</dd><dt>Meter M-${b.id}</dt><dd>${f1(b.a)} kW (expected ${f1(b.e)})</dd><dt>Power factor</dt><dd style="color:${b.pf<.9?'var(--r)':'inherit'}">${b.pf.toFixed(2)}${b.pf<.9?' (below 0.90)':''}</dd><dt>S = kW / cos phi</dt><dd>${f1(b.kva)} kVA</dd><dt>Line current</dt><dd>${f1(I)} A at 415 V</dd><dt>Meter reading</dt><dd>${Math.round(b.kwh)} kWh</dd><dt>Waste so far</dt><dd>${f1(b.w)} kWh, ${inr(b.w*TAR())}, ${f1(b.w*CO2)} kg CO2</dd>`;
+ dash();
+ chart()}
+let dashH='';
+$('dtabs').innerHTML=B.map((x,i)=>`<button data-b="${i}">${x.id}</button>`).join('');
+$('dtabs').onclick=e=>{const x=e.target.closest('button');if(!x)return;sel=+x.dataset.b;text()};
+$('dtab').onclick=e=>{const x=e.target.closest('button');if(!x)return;const b=B[sel];
+ if(x.dataset.in!==undefined){b.room=+x.dataset.in;studentIn(sel);$('roomSel').value=b.room}else if(x.dataset.out!==undefined)b.occF=-1;
+ calc(false)};
+function dash(){
+ const b=B[sel],rm=Math.min(b.room,b.fl-1),sch=b.occF===0;
+ [...$('dtabs').children].forEach((x,i)=>x.classList.toggle('on',i===sel));
+ $('dsum').textContent=`Block ${b.id} ${b.n}: ${f1(b.a)} kW, PF ${b.pf.toFixed(2)}, ${b.al?'ALERT':b.gr!=null?'checking, grace '+mmss(b.gr):'normal'}`;
+ const arr=[b.int.L,b.int.F,b.int.A,b.int.P],cn=(r,k)=>{const l=arr[k].filter(o=>o.fl===r);return l.filter(o=>o.rk<b.rf[k]).length+'/'+l.length};
+ const h=b.rooms.map((n,r)=>{const pp=b.occ>0&&(sch||r===rm)?1:0,on=arr.some((a,k)=>a.some(o=>o.fl===r&&o.rk<b.rf[k]));
+  return `<tr class="${pp?'oc':on?'wt':''}"><td><b>${b.no[r]}</b><br><span class="lg">${n}${pp?'':on?' (empty, loads ON)':' (empty)'}</span></td><td>${cn(r,0)}</td><td>${cn(r,1)}</td><td>${cn(r,2)}</td><td>${cn(r,3)}</td><td>${pp}</td><td><button data-in="${r}" class="ok">In</button> <button data-out="${r}" class="leak">Out</button></td></tr>`}).join('');
+ if(h!==dashH){dashH=h;$('dtab').innerHTML=h}}
+$('vIn').onclick=()=>{studentIn(sel);calc(false)};$('vOut').onclick=()=>{B[sel].occF=-1;calc(false)};
+function chart(){
+ const c=$('ch'),dpr=Math.min(devicePixelRatio||1,2),w=c.clientWidth,h=90;if(c.width!==w*dpr){c.width=w*dpr;c.height=h*dpr}
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);if(hist.length<2)return;
+ const mx=Math.max(...hist.map(p=>Math.max(p[0],p[1])))*1.1||1;
+ [[1,'#4cc3e8',[5,4]],[0,'#ef4b4b',[]]].forEach(([k,col,da])=>{x.beginPath();x.strokeStyle=col;x.lineWidth=2;x.setLineDash(da);hist.forEach((p,i)=>{const X=i/59*w,Y=h-p[k]/mx*(h-8)-4;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()})}
+
+/* ---------- 3D world ---------- */
+const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const S=2.2,scene=new THREE.Scene(),sc=new THREE.Group(),sky=new THREE.Color(0x0a1220),skyT=new THREE.Color(),cam=new THREE.PerspectiveCamera(45,1,.1,700);sc.scale.setScalar(S);scene.add(sc);
+const amb=new THREE.AmbientLight(0xffffff,.5),sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(6,12,7);sc.add(amb,sun);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const bx=(w,h,d,c,x,y,z,g=sc)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),c.isMaterial?c:M(c));m.position.set(x,y,z);g.add(m);return m};
+const cyl=(r1,r2,h,c,x,y,z,g=sc,rz=0)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,10),c.isMaterial?c:M(c));m.position.set(x,y,z);m.rotation.z=rz;g.add(m);return m};
+const plane=(w,h,col,y,x=0,z=0)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),M(col));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);sc.add(m)};
+function tex(w,h,fn){const k=document.createElement('canvas');k.width=w;k.height=h;fn(k.getContext('2d'),w,h);return new THREE.CanvasTexture(k)}
+plane(34,24,0x2f5d3a,0);plane(34,1.2,0x2a2f36,.01);plane(1.1,24,0x2a2f36,.01,-2.4);plane(1.1,24,0x2a2f36,.01,2.4);
+for(let i=-7;i<=7;i++)plane(.5,.08,0xd8d8d8,.02,i*2.2,0);
+B.forEach(b=>{const dir=b.z<0?1:-1,zw=b.z+dir*1.2;plane(.6,Math.abs(zw),0xb9b2a4,.015,b.x-.9,zw/2)});
+const WM=M(0xb8aa94);bx(34,.5,.15,WM,0,.25,-11.9);bx(34,.5,.15,WM,0,.25,11.9);[-1,1].forEach(q=>{bx(.15,.5,11,WM,q*16.9,.25,6.4);bx(.15,.5,11,WM,q*16.9,.25,-6.4);bx(.3,1.1,.3,WM,q*16.9,.55,.95);bx(.3,1.1,.3,WM,q*16.9,.55,-.95)});
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const trk=M(0x5a3b22),lfs=[M(0x2c7a46),M(0x3a8f4f),M(0x1f6b3a)],gT=new THREE.CylinderGeometry(.07,.09,.5,6),gC=new THREE.ConeGeometry(.45,1.2,8),gSp=new THREE.SphereGeometry(.42,8,6);
+const free=(x,z)=>!B.some(b=>Math.abs(x-b.x)<2.4&&Math.abs(z-b.z)<2.1)&&Math.abs(z)>1.3&&Math.abs(Math.abs(x)-2.4)>1.1&&!(x<-5.2&&x>-11.8&&Math.abs(z)<2.6);
+for(let x=-15.5;x<=15.5;x+=1.8)for(let z=-11;z<=11;z+=1.8){const px=x+(rnd()-.5)*1.2,pz=z+(rnd()-.5)*1.2;if(rnd()<.5&&free(px,pz)){const k=.8+rnd()*.7,cone=rnd()<.55,t=new THREE.Mesh(gT,trk);t.position.set(px,.25*k,pz);t.scale.setScalar(k);sc.add(t);const c=new THREE.Mesh(cone?gC:gSp,lfs[Math.floor(rnd()*3)]);c.position.set(px,k*(cone?1:.95),pz);c.scale.setScalar(k);sc.add(c)}}
+const lamp=new THREE.MeshLambertMaterial({color:0x333333,emissive:0xffd080,emissiveIntensity:0}),glowM=new THREE.MeshBasicMaterial({color:0xffd080,transparent:true,opacity:0,depthWrite:false}),polM=M(0x3c4248),gG=new THREE.CircleGeometry(1,20);
+function slight(x,z,ax,az){cyl(.03,.045,1.9,polM,x,.95,z);const hx=x+ax,hz=z+az;bx(Math.abs(ax)||.04,.04,Math.abs(az)||.04,polM,x+ax/2,1.9,z+az/2);const h=new THREE.Mesh(new THREE.SphereGeometry(.1,8,8),lamp);h.position.set(hx,1.85,hz);sc.add(h);const g=new THREE.Mesh(gG,glowM);g.rotation.x=-Math.PI/2;g.position.set(hx,.03,hz);sc.add(g)}
+for(let k=-6;k<=6;k++){const q=k%2?1:-1;slight(k*2.5,q*.85,0,-q*.25)}
+[-1,1].forEach(q=>[-9,-6,-3,3,6,9].forEach(z=>slight(q*1.9,z,q*.25,0)));
+
+/* transformer yard */
+const TG=new THREE.Group();TG.position.set(-8.4,0,0);sc.add(TG);const trM=[];
+const tkm=new THREE.MeshLambertMaterial({color:0x4f7a96,emissive:0xff2000,emissiveIntensity:0});
+trM.push(bx(3,.1,2.4,0x8a8a8a,0,.05,0,TG),bx(1.3,1,.9,tkm,0,.65,0,TG),cyl(.16,.16,1.1,0x5f8aa6,0,1.4,-.3,TG,Math.PI/2));
+for(let s=-1;s<=1;s+=2)for(let i=0;i<6;i++)trM.push(bx(.05,.8,.35,0x5f8aa6,i*.2-.5,.65,s*.65,TG));
+for(let i=-1;i<=1;i++){trM.push(cyl(.04,.08,.5,0xa8561f,i*.35,1.4,.15,TG));bx(.03,.4,.03,0x222,i*.35,1.8,.15,TG)}
+for(let i=0;i<4;i++)bx(.06,.18,.06,0x222,i*.3-.45,.85,.5,TG);
+const fm=new THREE.MeshBasicMaterial({color:0x9aa4aa,wireframe:true});
+bx(3,.9,.02,fm,0,.45,1.2,TG);bx(3,.9,.02,fm,0,.45,-1.2,TG);bx(.02,.9,2.4,fm,-1.5,.45,0,TG);bx(.02,.9,2.4,fm,1.5,.45,0,TG);
+bx(.7,.4,.02,new THREE.MeshBasicMaterial({map:tex(128,72,(g,w,h)=>{g.fillStyle='#f2c200';g.fillRect(0,0,w,h);g.fillStyle='#111';g.font='bold 22px sans-serif';g.textAlign='center';g.fillText('DANGER',w/2,32);g.font='bold 20px sans-serif';g.fillText('11 kV',w/2,58)})}),0,.75,1.23,TG);
+cyl(.07,.09,3.4,0x6b5036,-1.8,1.7,-1.0,TG);bx(1.4,.06,.06,0x6b5036,-1.8,3.2,-1.0,TG);
+const wm=new THREE.LineBasicMaterial({color:0x111111});
+[-1,0,1].forEach(i=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.8+i*.5,3.2,-1.0),new THREE.Vector3(i*.35,1.8,.15),new THREE.Vector3(i*.35,1.8,.15)]);TG.add(new THREE.Line(g,wm));
+ const g2=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.8+i*.5,3.2,-1.0),new THREE.Vector3(-10,3.2,-1.0+i*.3)]);TG.add(new THREE.Line(g2,wm))});
+trM.forEach(m=>m.userData.k='t');
+const panel=bx(.8,1.1,.45,0x3b7a4a,-6.2,.55,0);panel.userData.k='t';bx(.5,.5,.02,0x1b2a22,-6.2,.7,.24);
+const trLab=document.createElement('div');trLab.className='lab';$('c').parentElement.appendChild(trLab);
+
+/* cables with moving current */
+const cableM=M(0x15120f);
+function cab(pts){for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z;bx(Math.abs(dx)||.09,.03,Math.abs(dz)||.09,cableM,(a.x+b.x)/2,.03,(a.z+b.z)/2)}}
+const V=(x,z)=>new THREE.Vector3(x,.07,z);
+cab([V(-8.4,.55),V(-6.2,.55),V(-6.2,0)]);
+B.forEach((b,i)=>{const z0=-.3+i*.12,ze=b.z<0?-1.6:1.6,p=[V(-6.2,z0),V(b.x,z0),V(b.x,ze)];cab([V(-6.2,0),V(-6.2,z0)]);cab(p);b.path=p;b.len=Math.abs(p[1].x-p[0].x)+Math.abs(p[2].z-p[1].z);
+ b.dots=[]});
+const tdots=[];
+function onPath(p,u,len){let d=u*len,a=p[0],b=p[1];const l1=Math.abs(b.x-a.x);if(d<l1)return[a.x+Math.sign(b.x-a.x)*d,a.z];d-=l1;const c=p[2];return[b.x,b.z+Math.sign(c.z-b.z)*d]}
+
+/* buildings */
+const LON=new THREE.MeshLambertMaterial({color:0xfff6c4,emissive:0xfff0a0,emissiveIntensity:1.2}),LOFF=M(0x8d8d85),MON=new THREE.MeshBasicMaterial({color:0x6fc3ff}),MOFF=M(0x15191d),AON=new THREE.MeshLambertMaterial({color:0xeeeeee,emissive:0x2fe08a,emissiveIntensity:.9}),AOFF=M(0xdddddd),FAN=M(0xe8e8e8),HUB=M(0x555555),DESK=M(0x8a6a48),SLAB=M(0xcfc8bb),gH=new THREE.CylinderGeometry(.035,.035,.04,8),gBl=new THREE.BoxGeometry(.3,.008,.07);
+function buildInt(b){
+ const I={L:[],F:[],A:[],P:[]},fl=b.fl;b.slabs=[];
+ for(let r=0;r<=fl;r++){const s=bx(3.3,.04,2.3,SLAB,b.x,r===fl?b.H-.03:r*.85+.02,b.z);if(r>0)b.slabs.push(s)}
+ const nA=b.c[2]?Math.min(4,Math.ceil(b.c[2]/fl)):0,pc=b.c[3]>=10;
+ const tag=(o,c,r)=>{o.rk=Math.random();o.fl=r;o.userData={k:'e',i:b.i,c};return o};
+ for(let r=0;r<fl;r++){const y0=r*.85;
+  for(let k=0;k<8;k++)I.L.push(tag(bx(.5,.025,.08,LOFF,b.x-1.2+(k%4)*.8,y0+.8,b.z-.45+Math.floor(k/4)*.9),0,r));
+  for(let k=0;k<6;k++){const g=new THREE.Group();g.position.set(b.x-1.05+(k%3)*1.05,y0+.74,b.z-.45+Math.floor(k/3)*.9);g.add(new THREE.Mesh(gH,HUB));
+   for(let j=0;j<3;j++){const bl=new THREE.Mesh(gBl,FAN);bl.position.set(Math.cos(j*2.094)*.17,0,Math.sin(j*2.094)*.17);bl.rotation.y=-j*2.094;g.add(bl)}
+   g.rk=Math.random();g.fl=r;g.spd=0;g.tspd=0;g.traverse(o=>o.userData={k:'e',i:b.i,c:1});sc.add(g);I.F.push(g)}
+  for(let k=0;k<nA;k++)I.A.push(tag(bx(.1,.12,.4,AOFF,b.x-1.58,y0+.62,b.z-.75+k*.5),2,r));
+  if(pc)for(let k=0;k<6;k++){const z=b.z+(k<3?.95:-.95),x=b.x-1+(k%3);bx(.5,.03,.22,DESK,x,y0+.22,z);I.P.push(tag(bx(.16,.1,.02,MOFF,x,y0+.3,z+(k<3?.06:-.06)),3,r))}
+  const lt=tex(256,40,(g,w,h)=>{g.fillStyle='rgba(15,42,56,.92)';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='center';g.fillText('Room '+b.no[r],w/2,27)});
+  const lp=new THREE.Mesh(new THREE.PlaneGeometry(.9,.14),new THREE.MeshBasicMaterial({map:lt,side:THREE.DoubleSide}));lp.position.set(b.x+.75,y0+.5,b.z+1.04);sc.add(lp)}
+ b.int=I}
+function updInt(b){const I=b.int;if(!I)return;
+ I.L.forEach(o=>o.material=o.rk<b.rf[0]?LON:LOFF);I.F.forEach(g=>g.tspd=g.rk<b.rf[1]?9:0);
+ I.A.forEach(o=>o.material=o.rk<b.rf[2]?AON:AOFF);I.P.forEach(o=>o.material=o.rk<b.rf[3]?MON:MOFF)}
+const meshes=[];
+function mkStu(b){
+ const g=new THREE.Group(),sh=M(0x2d7ff9),sk=M(0xf1c9a5),pt=M(0x25304f),bp=M(0xff9a3c);
+ const mesh=(geo,m,x,y,z)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);g.add(q)};
+ const limb=(w,h,d,m,x,py,z)=>{const pv=new THREE.Group();pv.position.set(x,py,z);const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.y=-h/2;pv.add(q);g.add(pv);return pv};
+ mesh(new THREE.BoxGeometry(.11,.13,.06),sh,0,.17,0);mesh(new THREE.SphereGeometry(.05,10,8),sk,0,.29,0);mesh(new THREE.BoxGeometry(.08,.1,.035),bp,0,.18,-.045);
+ g.userData.legs=[limb(.04,.11,.05,pt,-.03,.11,0),limb(.04,.11,.05,pt,.03,.11,0)];
+ g.userData.arms=[limb(.03,.1,.04,sh,-.075,.225,0),limb(.03,.1,.04,sh,.075,.225,0)];
+ g.scale.setScalar(2);g.visible=false;sc.add(g);b.stu=g;b.u=undefined;b.sx=b.x-.9;b.sz=0;b.sy=.05;b.door=null}
+B.forEach((b,i)=>{
+ const H=b.fl*.85,cvs=document.createElement('canvas');cvs.width=256;cvs.height=b.fl*64;b.cx=cvs.getContext('2d');b.cvs=cvs;b.tex=new THREE.CanvasTexture(cvs);b.tex.anisotropy=4;
+ const side=new THREE.MeshLambertMaterial({map:b.tex,alphaTest:.5,side:THREE.DoubleSide,transparent:true,opacity:.68}),roof=M(0x777f86);b.roof=roof;b.H=H;
+ b.m=new THREE.Mesh(new THREE.BoxGeometry(3.4,H,2.4),[side,side,roof,M(0x333333),side,side]);b.m.position.set(b.x,H/2,b.z);b.m.userData.i=i;sc.add(b.m);meshes.push(b.m);
+ b.i=i;bx(3.5,.12,2.5,0x6a6f75,b.x,.06,b.z);buildInt(b);mkStu(b);
+ [[3.5,.08,.1,0,1.2],[3.5,.08,.1,0,-1.2],[.1,.08,2.5,1.7,0],[.1,.08,2.5,-1.7,0]].forEach(([w,h,d,x,z])=>bx(w,h+.1,d,0x8a9096,b.x+x,H+.05,b.z+z));
+ b.ring=new THREE.Mesh(new THREE.PlaneGeometry(4.1,3.1),new THREE.MeshBasicMaterial({color:HEX[0],transparent:true,opacity:.35}));b.ring.rotation.x=-Math.PI/2;b.ring.position.set(b.x,.03,b.z);sc.add(b.ring);
+ const dir=b.z<0?1:-1,zw=b.z+dir*1.2;
+ b.door=bx(.55,.8,.06,0x3a2c20,b.x-.9,.5,zw+dir*.03);bx(.9,.07,.4,0x555b61,b.x-.9,.95,zw+dir*.2);
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(1,.22),new THREE.MeshBasicMaterial({map:tex(256,56,(g,w,h)=>{g.fillStyle='#0f2a38';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText('BLOCK '+b.id,w/2,40)})}));sg.position.set(b.x-.9,1.15,zw+dir*.05);if(dir<0)sg.rotation.y=Math.PI;sc.add(sg);
+ b.acMat=new THREE.MeshLambertMaterial({color:0x9aa3a8,emissive:0x2fe08a,emissiveIntensity:0});
+ const n=Math.min(6,Math.ceil(b.c[2]/3));for(let k=0;k<n;k++){bx(.38,.26,.3,b.acMat,b.x-1.1+(k%3)*.5,H+.22,b.z-.45+Math.floor(k/3)*.6);cyl(.12,.12,.02,0x222,b.x-1.1+(k%3)*.5,H+.36,b.z-.45+Math.floor(k/3)*.6)}
+ if(b.ty==='h'){cyl(.3,.3,.6,0x5b7a8c,b.x+.9,H+.4,b.z+.3);cyl(.3,.3,.6,0x5b7a8c,b.x+.9,H+.4,b.z-.4)}else bx(.6,.4,.5,0x8a9096,b.x+1.1,H+.3,b.z+.6);
+ const mm=M(0x9aa3a8),mt=new THREE.MeshBasicMaterial({map:(b.mt=new THREE.CanvasTexture(b.mc=Object.assign(document.createElement('canvas'),{width:128,height:96})))});
+ const mx=b.x+1.1,mz=zw+dir*.07;const mtr=new THREE.Mesh(new THREE.BoxGeometry(.4,.5,.1),[mm,mm,mm,mm,mt,mm]);mtr.position.set(mx,1.0,mz);if(dir<0)mtr.rotation.y=Math.PI;mtr.userData={k:'m',i};sc.add(mtr);meshes.push(mtr);
+ b.lab=document.createElement('div');b.lab.className='lab';$('c').parentElement.appendChild(b.lab);drawWin(b,0)});
+function drawWin(b,lit){
+ b.lit=lit;const g=b.cx,w=b.cvs.width;g.clearRect(0,0,w,b.cvs.height);g.fillStyle=b.col;g.fillRect(0,0,w,b.cvs.height);
+ for(let r=0;r<b.fl;r++){g.fillStyle='rgba(0,0,0,.16)';g.fillRect(0,r*64,w,3);for(let c=0;c<5;c++){g.clearRect(10+c*48,r*64+10,38,44);g.strokeStyle='#33414d';g.lineWidth=3;g.strokeRect(10+c*48,r*64+10,38,44);g.beginPath();g.moveTo(29+c*48,r*64+10);g.lineTo(29+c*48,r*64+54);g.stroke()}}
+ b.tex.needsUpdate=true}
+function drawMeter(b){
+ const g=b.mc.getContext('2d');g.fillStyle='#0d2417';g.fillRect(0,0,128,96);g.fillStyle='#7dffb0';g.font='bold 13px monospace';g.textAlign='left';
+ g.fillText('METER M-'+b.id,8,18);g.font='bold 20px monospace';g.fillText(f1(b.a)+' kW',8,44);g.font='13px monospace';g.fillText('PF '+b.pf.toFixed(2),8,64);g.fillText(Math.round(b.kwh)+' kWh',8,84);
+ g.fillStyle=ST[b.st];g.beginPath();g.arc(112,14,7,0,7);g.fill();b.mt.needsUpdate=true}
+
+/* ---------- simulated corner CCTV (no real video, count only) ---------- */
+const cm=$('cctv'),cg=cm.getContext('2d'),CD=Math.min(devicePixelRatio||1,2);cm.width=168*CD;cm.height=112*CD;
+function drawCam(ts){
+ const b=B[sel],r=Math.min(b.room,b.fl-1),g=cg;g.setTransform(CD,0,0,CD,0,0);
+ g.fillStyle='#0c1a16';g.fillRect(0,0,168,112);
+ const rx=14,ry=20,rw=140,rh=72;g.fillStyle='#16291f';g.fillRect(rx,ry,rw,rh);g.strokeStyle='#3d6a55';g.lineWidth=1.5;g.strokeRect(rx,ry,rw,rh);
+ const Ls=b.int.L.filter(o=>o.fl===r),Fs=b.int.F.filter(o=>o.fl===r);let Lr=0,Fr=0;
+ Ls.forEach((o,k)=>{const on=o.rk<b.rf[0];if(on)Lr++;g.fillStyle=on?'#fff3b0':'#33433b';g.fillRect(rx+10+(k%4)*32,ry+10+Math.floor(k/4)*50,22,4)});
+ Fs.forEach((o,k)=>{const on=o.rk<b.rf[1];if(on)Fr++;const cx=rx+30+(k%3)*40,cy=ry+22+Math.floor(k/3)*30;g.strokeStyle=on?'#8fe3b0':'#3a4b43';g.lineWidth=2;for(let j=0;j<3;j++){const a=(on?ts/180:0)+j*2.094;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*7,cy+Math.sin(a)*7);g.stroke()}});
+ const anyOn=Lr+Fr>0,occ=b.occ>0,col=occ?'#3fbf7f':anyOn?'#ef4b4b':'#6b7f8a';
+ if(b.u>1.6){const X=Math.max(rx-6,Math.min(rx+rw+6,rx+rw/2+(b.sx-b.x)*70)),Y=Math.max(ry+8,Math.min(ry+rh+6,ry+rh/2+(b.sz-b.z)*60));
+  g.fillStyle='#7fd0ff';g.beginPath();g.arc(X,Y-5,3,0,7);g.fill();g.fillRect(X-3,Y-2,6,9);
+  g.strokeStyle='#3fbf7f';g.lineWidth=1.5;g.strokeRect(X-9,Y-11,18,25);g.fillStyle='#3fbf7f';g.font='bold 8px monospace';g.fillText('Person 1',X-16,Y-14)}
+ g.font='9px monospace';g.fillStyle='#9fd8bf';g.fillText(`CAM-${b.cam}-${r+1} / BLOCK ${b.id}`,6,12);
+ g.fillStyle=Math.floor(ts/500)%2?'#ef4b4b':'#552';g.beginPath();g.arc(120,9,3,0,7);g.fill();g.fillStyle='#9fd8bf';g.fillText('SIM',127,12);
+ g.font='bold 10px monospace';g.fillStyle=col;g.fillText(occ?'Person: 1 | Occupied':anyOn?'Person: 0 | ROOM EMPTY':'Person: 0 | Empty, loads OFF',6,102);
+ g.font='9px monospace';g.fillStyle=b.al?'#ef4b4b':'#ff9a3c';if(b.al)g.fillText('WASTE ALERT RAISED',6,111);else if(b.gr!=null)g.fillText('GRACE '+mmss(b.gr),6,111);else{g.fillStyle='#6b8a7a';g.fillText('count only, no video stored',6,111)}
+ cm.style.borderColor=col}
+
+/* walk mode */
+let walk=false,px=0,pz=0,yaw=0,pitch=0,flr=0,py=.45,roofOff=false;const keys={},HINT=$('hint').textContent;
+const stair=d=>{flr=Math.max(0,Math.min(4,flr+d))};
+function walkCam(dt){
+ if(keys.q||keys.arrowleft)yaw+=1.6*dt;if(keys.e||keys.arrowright)yaw-=1.6*dt;
+ const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d?1:0)-(keys.a?1:0),sp=2.4*dt;
+ px+=(Math.sin(yaw)*f-Math.cos(yaw)*s)*sp;pz+=(Math.cos(yaw)*f+Math.sin(yaw)*s)*sp;
+ px=Math.max(-15.5,Math.min(15.5,px));pz=Math.max(-11,Math.min(11,pz));
+ const bb=B.find(b=>Math.abs(px-b.x)<1.7&&Math.abs(pz-b.z)<1.2);if(flr>(bb?bb.fl-1:0))flr=bb?bb.fl-1:0;
+ py+=((.45+flr*.85)-py)*Math.min(1,dt*5);
+ cam.position.set(px*S,py*S,pz*S);cam.lookAt((px+Math.sin(yaw)*Math.cos(pitch))*S,(py+Math.sin(pitch))*S,(pz+Math.cos(yaw)*Math.cos(pitch))*S)}
+function setRoofs(o){roofOff=o;B.forEach(b=>{b.roof.visible=!o;b.slabs.forEach(s=>s.visible=!o)});$('roofb').classList.toggle('on',o)}
+$('roofb').onclick=()=>setRoofs(!roofOff);
+$('walk').onclick=e=>{walk=!walk;e.target.classList.toggle('on',walk);$('pad').hidden=!walk;
+ if(walk){const b=B[sel];px=b.x;pz=0;yaw=b.z<0?Math.PI:0;pitch=0;flr=0;cam.fov=70;$('hint').textContent='WALK: W/S move, A/D sidestep, Q/E or drag to turn, R/F floor up/down inside a block. Click a light, fan or AC to switch it.'}
+ else{cam.fov=45;view('o');$('hint').textContent=HINT}cam.updateProjectionMatrix()};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();keys[k]=1;if(walk){if(k==='r')stair(1);if(k==='f')stair(-1);if(k.startsWith('arrow'))e.preventDefault()}});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+document.querySelectorAll('#pad button').forEach(x=>{const k=x.dataset.k;x.onpointerdown=e=>{e.preventDefault();if(k==='r')stair(1);else if(k==='f')stair(-1);else keys[k]=1};['pointerup','pointerleave','pointercancel'].forEach(ev=>x.addEventListener(ev,()=>{keys[k]=0}))});
+/* camera */
+let th=.7,ph=.95,rad=18,tgTh=th,tgPh=ph,tgRad=rad,drag=null;const look=new THREE.Vector3(0,.8,0),lookT=look.clone();
+const place=()=>{cam.position.set(look.x+rad*Math.sin(ph)*Math.sin(th),look.y+rad*Math.cos(ph),look.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(look)};
+const wide=()=>cv.clientWidth/cv.clientHeight<1;
+function view(v){
+ document.querySelectorAll('[data-v]').forEach(y=>y.classList.toggle('on',y.dataset.v===v));
+ const L=(x,y,z)=>lookT.set(x*S,y*S,z*S),w=wide();
+ if(v==='o'){L(0,.8,0);tgPh=.95;tgTh=.7;tgRad=(w?34:24)*S}
+ if(v==='g'){L(0,1,0);tgPh=1.4;tgTh=.4;tgRad=(w?16:11)*S}
+ if(v==='t'){L(0,.8,0);tgPh=.12;tgTh=0;tgRad=(w?36:28)*S}
+ if(v==='x'){L(-8.2,.9,0);tgPh=1.1;tgTh=.9;tgRad=7*S}
+ if(v==='b'){const b=B[sel];L(b.x,b.H/2,b.z);tgPh=1.15;tgTh=b.z<0?.35:Math.PI-.35;tgRad=8*S}
+ if(v==='i'){setRoofs(true);const b=B[sel];L(b.x,b.H*.4,b.z);tgPh=.5;tgTh=0;tgRad=6*S}}
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();view('o')}
+new ResizeObserver(size).observe(cv.parentElement);
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,m:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;if(walk){yaw-=dx*.006;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.005))}else{tgTh-=dx*.008;tgPh=Math.min(1.5,Math.max(.1,tgPh-dy*.006))}});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.m<6){const r=cv.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(v,cam);
+ const h=rc.intersectObjects(sc.children.filter(o=>o.isMesh||o.isGroup),true).find(x=>x.object.userData.k||x.object.userData.i!==undefined);
+ if(h){const u=h.object.userData;if(u.k==='t')view('x');else if(u.k==='e')cyc(u.i,u.c);else{sel=u.i;text();if(u.k==='m')view('b')}}}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();tgRad=Math.min(120,Math.max(5,tgRad+e.deltaY*.04))},{passive:false});
+const tgt=new THREE.Color(),v3=new THREE.Vector3();let last=0;
+function anim(ts){
+ const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+ const{hr}=dh(),day=Math.max(0,Math.sin((hr-6)/12*Math.PI));
+ skyT.setRGB(.04+.5*day,.07+.62*day,.12+.75*day);sky.lerp(skyT,.04);scene.background=sky;
+ amb.intensity+=(.32+.55*day-amb.intensity)*.05;sun.intensity+=(.12+.75*day-sun.intensity)*.05;lamp.emissiveIntensity+=((1-day)*1.2-lamp.emissiveIntensity)*.05;glowM.opacity=Math.max(0,1-day*1.5)*.3;
+ if(tour&&!drag)tgTh+=.45*dt;
+ if(walk)walkCam(dt);else{th+=(tgTh-th)*.1;ph+=(tgPh-ph)*.1;rad+=(tgRad-rad)*.1;look.lerp(lookT,.08);place()}
+ const r=cv.getBoundingClientRect();
+ B.forEach((b,i)=>{
+  b.da+=(b.a-b.da)*.1;b.v.textContent=f1(b.da)+' kW';b.dot.style.background=CSS[b.st];
+  b.int.F.forEach(g=>{g.spd+=(g.tspd-g.spd)*Math.min(1,dt*3);g.rotation.y+=g.spd*dt});
+  const want=b.occ>0,rr=Math.min(b.room,b.fl-1),dir=b.z<0?1:-1,zw=b.z+dir*1.2,dX=b.x-.9;
+  if(b.u===undefined)b.u=want?3:0;
+  b.u=Math.max(0,Math.min(3,b.u+(want?1:-1)*dt*.5));
+  const u=b.u,wd=Math.max(0,u-2),ez=b.z+dir*.5;let x,z;
+  if(u<=1){x=dX;z=zw*u}else if(u<=2){x=dX;z=zw+(ez-zw)*(u-1)}else{x=dX+(b.x-dX)*wd;z=ez+(b.z-ez)*wd}
+  x+=Math.sin(ts/1700+i)*.6*wd;z+=Math.cos(ts/1300+i)*.3*wd;
+  b.sy+=((u<2?.05:rr*.85+.05)-b.sy)*Math.min(1,dt*3);
+  const mx=x-b.sx,mz=z-b.sz,mv=Math.hypot(mx,mz)/Math.max(dt,.001);
+  if(mv>.05&&dt>0)b.stu.rotation.y=Math.atan2(mx,mz);
+  const ph=Math.sin(ts/130)*.8*Math.min(1,mv/.6),U=b.stu.userData;
+  U.legs[0].rotation.x=ph;U.legs[1].rotation.x=-ph;U.arms[0].rotation.x=-ph;U.arms[1].rotation.x=ph;
+  b.sx=x;b.sz=z;b.stu.visible=u>.02||want;b.stu.position.set(x,b.sy,z);
+  if(b.door){const nr=u>.55&&u<1.95?1:0;b.dop=(b.dop||0)+(nr-(b.dop||0))*Math.min(1,dt*6);b.door.rotation.y=b.dop*1.4}
+  tgt.setHex(HEX[b.st]);b.col3.lerp(tgt,.08);b.ring.material.color.copy(b.col3);
+  const red=b.st===2;b.roof.color.copy(b.col3);b.roof.emissive.setHex(red?0xff2020:0);b.roof.emissiveIntensity=red?.3+.25*Math.sin(ts/230):0;
+  b.ring.material.opacity=i===sel?.7:red?.35+.25*Math.sin(ts/230):.3;
+  b.acMat.emissiveIntensity=b.c[2]?Math.min(1,(b.a/b.base))*.9:0;
+  const sp=.08+.5*Math.min(1,b.da/b.base);b.dots.forEach(d=>{d.u=(d.u+sp*dt/(b.len/6))%1;const[x,z]=onPath(b.path,d.u,b.len);d.s.position.x=x;d.s.position.z=z;d.s.material.color.copy(b.col3).lerp(new THREE.Color(0xffd24a),.5)});
+  v3.set(b.x*S,(b.H+.9)*S,b.z*S).project(cam);const vis=v3.z<1;
+  b.lab.style.display=vis?'block':'none';b.lab.style.transform=`translate(${(v3.x*.5+.5)*r.width}px,${(-v3.y*.5+.5)*r.height}px) translate(-50%,-100%)`;
+  b.lab.textContent=`${b.id} ${f1(b.da)} kW${b.al?' ALERT':b.gr!=null?' CHECK':''}`;b.lab.style.borderColor=CSS[b.st];b.lab.style.outline=i===sel?'2px solid var(--ac)':'none'});
+ const ts2=.1+.6*Math.min(1,TR.pct/100);tdots.forEach(d=>{d.u=(d.u+ts2*dt)%1;const L=2.75,q=d.u*L;if(q<2.2){d.s.position.set(-8.4+q,.14,.55)}else{d.s.position.set(-6.2,.14,.55-(q-2.2))}});
+ tkm.emissiveIntensity=TR.pct>100?.35+.25*Math.sin(ts/200):TR.pct>80?.12:0;
+ v3.set(-8.4*S,2.4*S,0).project(cam);trLab.style.display=v3.z<1?'block':'none';trLab.style.transform=`translate(${(v3.x*.5+.5)*r.width}px,${(-v3.y*.5+.5)*r.height}px) translate(-50%,-100%)`;
+ trLab.textContent=`TR ${Math.round(TR.pct)}% · ${Math.round(TR.temp)}C`;trLab.style.borderColor=TR.pct>100?'var(--r)':TR.pct>80?'var(--y)':'var(--g)';
+ drawCam(ts);R.render(scene,cam);requestAnimationFrame(anim)}
+
+/* controls */
+const force=(id,cats)=>{const b=B.find(x=>x.id===id);cats.forEach(i=>b.f[i]=1);sel=B.indexOf(b)};
+function clean(){B.forEach(b=>{b.al=false;b.gr=null;b.auth=false;b.flt=false;b.snz=0;b.occF=0;b.lowp=false})}
+function setT(v){t=v;hist=[];clean();document.querySelectorAll('[data-t]').forEach(y=>y.classList.toggle('on',+y.dataset.t===v))}
+document.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{setT(+x.dataset.t);calc(false)});
+document.querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>{speed=+x.dataset.s;document.querySelectorAll('[data-s]').forEach(y=>y.classList.toggle('on',y===x))});
+document.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>view(x.dataset.v));
+$('tour').onclick=e=>{tour=!tour;e.target.classList.toggle('on',tour)};
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+$('rst').onclick=()=>{B.forEach(b=>{b.f=[0,0,0,0];b.bank=true;b.w=0;b.kwh=0});Wk=0;MD=0;Ek=0;hist=[];$('log').innerHTML='<span class="lg">No alerts yet.</span>';setT(1260);demoStep=0;renderDemo();calc(false)};
+$('s1').onclick=()=>{setT(1260);force('C',[2]);calc(false)};
+$('s2').onclick=()=>{setT(9480);force('B',[3]);calc(false)};
+$('s3').onclick=()=>{setT(1260);force('A',[0]);calc(false)};
+$('s5').onclick=()=>{setT(660);B.forEach(b=>b.f=[1,1,1,1]);calc(false)};
+$('s4').onclick=()=>{const{d,hr}=dh();if(working(d,hr)||(hr>=6&&hr<18))setT(1260);const a=B.filter(b=>b.ty==='a'),b=a[Math.floor(Math.random()*a.length)];force(b.id,[[0],[2],[3],[1,2]][Math.floor(Math.random()*4)]);calc(false)};
+$('fix').onclick=()=>{const q=B.map((b,bi)=>({b,bi})).filter(({b})=>b.al||b.gr!=null||b.f.some(v=>v!==0)||!b.bank).map(({bi})=>({bi,mode:'fix'}));if(!q.length){toast('Nothing to fix','All blocks follow their timetable.');return}ask(q)};
+$('fast').onchange=()=>calc(false);
+document.querySelectorAll('.asin').forEach(x=>x.onchange=()=>{if(x.id==='co2')CO2=Math.max(0,+x.value)||0;else KW[+x.dataset.i]=Math.max(0,+x.value)||0;rebase();calc(false)});
+$('tar').onchange=()=>calc(false);
+
+/* guided demo */
+let demoStep=0,demoB=1;
+const DEMO=[
+ ['Step 1: Mon 21:00, student enters','Select Mon 21:00 and send a student into a block. The corner camera turns green (Person: 1 | Occupied) and lights, fans and secondary ACs/monitors are ON while occupied.',()=>{demoB=B[sel].ty==='a'?sel:1;sel=demoB;setT(1260);studentIn(demoB);view('b')}],
+ ['Step 2: Student leaves, loads stay ON','The camera shows a red border (Person: 0 | ROOM EMPTY). Transformer load stays high and waste kW, rupees and CO2 start counting.',()=>{B[demoB].occF=-1}],
+ ['Step 3: Grace period and Waste Detective','The 10-minute grace countdown runs in the status bar. When it ends, the Waste Detective explains: timetable ended at 17:00, lights and fans still ON.',()=>{$('fast').checked=true;paused=false;$('pause').textContent='Pause';speed=1;document.querySelectorAll('[data-s]').forEach(y=>y.classList.toggle('on',y.dataset.s==='1'))}],
+ ['Step 4: Supervisor review','The Electrical Supervisor checks the alert across all 6 blocks, the room name, the camera count and the waste cost.',()=>{sel=demoB;view('b')}],
+ ['Step 5: Verify and act','The verification modal opens. Mark the room Empty to run the simulated switch-off. The decision is saved in the log.',()=>ask([{bi:demoB,mode:'fix'}])]];
+function renderDemo(){const s=DEMO[Math.min(demoStep,DEMO.length-1)];$('demoTxt').innerHTML=demoStep<DEMO.length?`<b>Next:</b> ${s[1]}`:'<b>Demo complete.</b> Restart to run it again.';$('demoBtn').textContent=demoStep<DEMO.length?'Run: '+s[0]:'Demo complete';$('demoBtn').disabled=demoStep>=DEMO.length}
+$('demoBtn').onclick=()=>{if(demoStep>=DEMO.length)return;DEMO[demoStep][2]();demoStep++;renderDemo();calc(false)};
+$('demoRst').onclick=()=>{demoStep=0;B.forEach(b=>{b.f=[0,0,0,0];b.bank=true});setT(1260);renderDemo();calc(false)};
+
+let iv;function loop(){clearInterval(iv);iv=setInterval(()=>{if(!paused)calc(true)},250)}
+calc(false);B.forEach(b=>b.da=b.a);size();renderDemo();loop();requestAnimationFrame(anim);
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>

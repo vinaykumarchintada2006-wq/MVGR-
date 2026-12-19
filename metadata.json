@@ -1,0 +1,6 @@
+{
+  "name": "MVGR Energy",
+  "description": "Interactive 3D campus smart-grid energy simulator with room dashboards, CCTV occupancy counts, waste detective alerts, human verification, and mobile popup notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

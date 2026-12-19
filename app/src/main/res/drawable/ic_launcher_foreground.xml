@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Smart campus building silhouette -->
+    <path
+        android:fillColor="#1D4B5E"
+        android:pathData="M28,44 L54,30 L80,44 L80,76 L28,76 Z" />
+    <path
+        android:fillColor="#3FBF7F"
+        android:pathData="M34,68 L44,68 L44,76 L34,76 Z M64,68 L74,68 L74,76 L64,76 Z" />
+    <!-- Bold central energy bolt -->
+    <path
+        android:fillColor="#4CC3E8"
+        android:pathData="M58,24 L37,56 L51,56 L47,84 L71,49 L56,49 Z" />
+    <!-- Highlight inner bolt edge -->
+    <path
+        android:fillColor="#E6F8FF"
+        android:pathData="M56,31 L42,53 L52,53 L50,71 L64,51 L54,51 Z" />
+</vector>

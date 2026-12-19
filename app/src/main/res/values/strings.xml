@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">MVGR Energy</string>
+    <string name="notification_channel_alerts">Grid Waste Alerts</string>
+    <string name="notification_channel_alerts_desc">High-priority pop-up alerts for campus energy waste, grace periods, low power factor, and transformer overload.</string>
+    <string name="notification_channel_status">Simulation Updates</string>
+    <string name="notification_channel_status_desc">Confirmations for verified switch-offs and supervisor actions.</string>
+    <string name="cd_campus_canvas">Interactive 3D campus energy model with six blocks, transformer yard, smart meters, and animated student</string>
+    <string name="cd_cctv_feed">Simulated corner CCTV camera preview showing room occupancy count only</string>
+    <string name="cd_notifications">Notifications and popup alerts</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_expand_banner">Toggle virtual prototype details</string>
+</resources>
